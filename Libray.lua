@@ -18122,10 +18122,8 @@ local function InstallBasaltExtras(Window)
 
             MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
             MainFrame.Position = UDim2.fromOffset(startPoint.X, startPoint.Y)
-            -- Mantem o tamanho original desde o inicio; somente a posicao e animada.
-            -- Reutiliza exatamente o tamanho preservado no fechamento anterior.
             geometry.Size = LastWindowSize or geometry.Size
-            MainFrame.Size = geometry.Size
+            MainFrame.Size = UDim2.fromOffset(6, 6)
             MainFrame.Rotation = geometry.Rotation
             MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
 
@@ -18134,6 +18132,7 @@ local function InstallBasaltExtras(Window)
                 OpenTweenInfo,
                 {
                     Position = UDim2.fromOffset(targetPoint.X, targetPoint.Y),
+                    Size = geometry.Size,
                 }
             )
 
@@ -18150,7 +18149,7 @@ local function InstallBasaltExtras(Window)
             MainFrame.Size = geometry.Size
             MainFrame.Rotation = geometry.Rotation
             MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-            MainFrame.ClipsDescendants = false
+            MainFrame.ClipsDescendants = true
 
             local duration = CloseTweenInfo.Time
             local startedAt = os.clock()
@@ -18192,6 +18191,13 @@ local function InstallBasaltExtras(Window)
                 local y = liveButtonLocal.Y + (startPosition.Y - initialButtonLocal.Y) * remaining
 
                 MainFrame.Position = UDim2.fromOffset(x, y)
+                local sizeRemaining = 1 - eased
+                MainFrame.Size = UDim2.new(
+                    geometry.Size.X.Scale * sizeRemaining,
+                    geometry.Size.X.Offset * sizeRemaining + 6 * eased,
+                    geometry.Size.Y.Scale * sizeRemaining,
+                    geometry.Size.Y.Offset * sizeRemaining + 6 * eased
+                )
 
                 if alpha >= 1 then
                     finishClose()
