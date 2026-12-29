@@ -12726,7 +12726,7 @@ function Library:CreateWindow(WindowInfo)
     }
 
     local InitialLeftWidth = math.ceil(WindowInfo.Size.X.Offset * 0.3)
-    local IsCompact = WindowInfo.SidebarCompacted
+    local IsCompact = false
     local LastExpandedWidth = InitialLeftWidth
     local RefreshWindowTitleSize
 
@@ -13388,7 +13388,7 @@ function Library:CreateWindow(WindowInfo)
             if Vertical then
                 Tabs.Size = UDim2.new(0, SideWidth, 1, -115)
                 Tabs.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else 0, 0, 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
                 for _, Child in Tabs:GetChildren() do
                     if Child:IsA("TextButton") then
                         Child.Size = UDim2.new(1, -16, 0, 40)
@@ -13748,9 +13748,13 @@ Container = New("Frame", {
     end
 
     local function ApplyCompact()
-        IsCompact = Window:GetSidebarWidth() == WindowInfo.SidebarCompactWidth
-        if WindowInfo.DisableCompactingSnap then
-            IsCompact = Window:GetSidebarWidth() <= WindowInfo.CompactWidthActivation
+        if TabsDock == "Left" or TabsDock == "Right" then
+            IsCompact = false
+        else
+            IsCompact = Window:GetSidebarWidth() == WindowInfo.SidebarCompactWidth
+            if WindowInfo.DisableCompactingSnap then
+                IsCompact = Window:GetSidebarWidth() <= WindowInfo.CompactWidthActivation
+            end
         end
 
         WindowTitle.Visible = not IsCompact
