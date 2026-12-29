@@ -465,11 +465,11 @@ local Templates = {
 
         --// Snapping \\--
         MinSidebarWidth = 128,
-        SidebarCompactWidth = 48,
+        SidebarCompactWidth = 34,
         SidebarCollapseThreshold = 0.5,
 
         --// Dragging \\--
-        CompactWidthActivation = 128,
+        CompactWidthActivation = 34,
 
         --// Background \\--
         BackgroundImage = "",
@@ -492,12 +492,12 @@ local Templates = {
         TabSwipeOffset = Style.Travel,
         TabSwipeFrom = "bottom",
         TabButtonsStyle = {
-            Gap = Style.Grid,
-            Padding = Style.Grid,
-            CornerRadius = Style.Radius,
+            Gap = 2,
+            Padding = 0,
+            CornerRadius = 4,
             Indicator = true,
             IndicatorWidth = 2,
-            IndicatorHeight = 20,
+            IndicatorHeight = 18,
         },
     },
     Groupbox = {
