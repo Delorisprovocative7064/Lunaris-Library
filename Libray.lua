@@ -13371,7 +13371,7 @@ function Library:CreateWindow(WindowInfo)
         })
 
         --// Movable tab sidebar: drag the empty area of the tab strip and release near an edge.
-        local TabsDock = "Top"
+        local TabsDock = "Left"
         local TabsDragInput: InputObject? = nil
         local TabsDragStart = Vector2.zero
         local TabsDragMoved = false
@@ -13470,6 +13470,7 @@ Container = New("Frame", {
     Size = UDim2.new(1, 0, 1, -115),
     Parent = MainFrame,
 })
+        SetTabsDock("Left")
         New("UIPadding", {
             PaddingBottom = UDim.new(0, 0),
             PaddingLeft = UDim.new(0, 6),
