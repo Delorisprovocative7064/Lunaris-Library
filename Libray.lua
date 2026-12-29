@@ -13373,6 +13373,7 @@ function Library:CreateWindow(WindowInfo)
 
         --// Movable tab sidebar: drag the empty area of the tab strip and release near an edge.
         local TabsDock = "Left"
+        local SidebarWidth = 180
         local TabsDragInput: InputObject? = nil
         local TabsDragStart = Vector2.zero
         local TabsDragMoved = false
@@ -13381,7 +13382,7 @@ function Library:CreateWindow(WindowInfo)
         local function SetTabsDock(Dock: string)
             TabsDock = Dock
             local Vertical = Dock == "Left" or Dock == "Right"
-            local SideWidth = 148
+            local SideWidth = SidebarWidth
             local BarHeight = 44
             TabsLayout.FillDirection = if Vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
             Tabs.ScrollingDirection = if Vertical then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.X
@@ -13811,13 +13812,18 @@ Container = New("Frame", {
     end
 
     function Window:GetSidebarWidth()
-        return Tabs.Size.X.Offset
+        return SidebarWidth
     end
 
     function Window:SetSidebarWidth(Width)
-        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
-        Width = math.max(48, tonumber(Width) or 48)
-        LastExpandedWidth = Width
+        Width = math.clamp(tonumber(Width) or SidebarWidth, 48, 260)
+        SidebarWidth = Width
+        if Width > WindowInfo.SidebarCompactWidth then
+            LastExpandedWidth = Width
+        end
+        if TabsDock == "Left" or TabsDock == "Right" then
+            SetTabsDock(TabsDock)
+        end
         return Width
     end
 
