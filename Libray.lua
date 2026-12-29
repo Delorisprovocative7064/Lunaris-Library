@@ -18102,7 +18102,15 @@ local function InstallBasaltExtras(Window)
 
         Busy = true
 
-        local geometry = captureWindowGeometry()
+        local geometry
+        if opening then
+            geometry = Saved
+        else
+            geometry = captureWindowGeometry()
+            Saved = geometry
+            LastWindowSize = geometry.Size
+        end
+
         local buttonCenter = Button.AbsolutePosition + Button.AbsoluteSize / 2
 
         if opening then
@@ -18166,7 +18174,6 @@ local function InstallBasaltExtras(Window)
                     connection = nil
                 end
                 if MainFrame.Parent then
-                    LastWindowSize = MainFrame.Size
                     SetBaseVisibility(false)
                     restoreWindowGeometry(geometry)
                 end
