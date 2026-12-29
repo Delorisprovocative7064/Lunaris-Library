@@ -12727,6 +12727,7 @@ function Library:CreateWindow(WindowInfo)
 
     local InitialLeftWidth = math.ceil(WindowInfo.Size.X.Offset * 0.3)
     local IsCompact = WindowInfo.SidebarCompacted
+    local SidebarWidth = 148
     local LastExpandedWidth = InitialLeftWidth
     local RefreshWindowTitleSize
 
@@ -13000,9 +13001,9 @@ function Library:CreateWindow(WindowInfo)
 
         DividerLine = New("Frame", {
             BackgroundColor3 = "OutlineColor",
-            BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(InitialLeftWidth, 0),
-            Size = UDim2.new(0, 1, 1, -21),
+            BackgroundTransparency = 0,
+            Position = UDim2.fromOffset(SidebarWidth, 49),
+            Size = UDim2.new(0, 1, 1, -70),
             Parent = MainFrame,
             ZIndex = 2
         })
@@ -13344,119 +13345,32 @@ function Library:CreateWindow(WindowInfo)
             Parent = ResizeButton,
         })
 
-        --// Tabs \\--
+        --// Tabs (sidebar fixa na esquerda) \\--
         Tabs = New("ScrollingFrame", {
-            AutomaticCanvasSize = Enum.AutomaticSize.X,
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
             BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarImageTransparency = 1,
             ScrollBarThickness = 0,
-            ScrollingDirection = Enum.ScrollingDirection.X,
-            Size = UDim2.new(1, 0, 0, 44),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Size = UDim2.new(0, SidebarWidth, 1, -70),
             Parent = MainFrame,
         })
-        local TabsLayout = New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Vertical,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            VerticalAlignment = Enum.VerticalAlignment.Top,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
         })
         New("UIPadding", {
-            PaddingBottom = UDim.new(0, 4),
+            PaddingBottom = UDim.new(0, 8),
             PaddingLeft = UDim.new(0, 8),
             PaddingRight = UDim.new(0, 8),
-            PaddingTop = UDim.new(0, 4),
+            PaddingTop = UDim.new(0, 8),
             Parent = Tabs,
         })
-
-        --// Movable tab sidebar: drag the empty area of the tab strip and release near an edge.
-        local TabsDock = "Top"
-        local TabsDragInput: InputObject? = nil
-        local TabsDragStart = Vector2.zero
-        local TabsDragMoved = false
-        local TabsDragThreshold = 10
-
-        local function SetTabsDock(Dock: string)
-            TabsDock = Dock
-            local Vertical = Dock == "Left" or Dock == "Right"
-            local SideWidth = 148
-            local BarHeight = 44
-            TabsLayout.FillDirection = if Vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
-            Tabs.ScrollingDirection = if Vertical then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.X
-            Tabs.AutomaticCanvasSize = if Vertical then Enum.AutomaticSize.Y else Enum.AutomaticSize.X
-            if Vertical then
-                Tabs.Size = UDim2.new(0, SideWidth, 1, -115)
-                Tabs.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else 0, 0, 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-                for _, Child in Tabs:GetChildren() do
-                    if Child:IsA("TextButton") then
-                        Child.Size = UDim2.new(1, -16, 0, 40)
-                    end
-                end
-                Container.Position = UDim2.new(if Dock == "Right" then 0 else 0, if Dock == "Right" then 0 else SideWidth, 0, 49)
-                Container.Size = UDim2.new(1, -SideWidth, 1, -70)
-                DividerLine.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else SideWidth, 0, 49)
-                DividerLine.Size = UDim2.new(0, 1, 1, -70)
-            else
-                Tabs.Size = UDim2.new(1, 0, 0, BarHeight)
-                Tabs.Position = UDim2.fromOffset(0, if Dock == "Bottom" then MainFrame.AbsoluteSize.Y - 65 else 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-                for _, Child in Tabs:GetChildren() do
-                    if Child:IsA("TextButton") then
-                        Child.Size = UDim2.fromOffset(132, 36)
-                    end
-                end
-                Container.Position = UDim2.fromOffset(0, Dock == "Bottom" and 49 or 94)
-                Container.Size = UDim2.new(1, 0, 1, -115)
-                DividerLine.Position = UDim2.fromOffset(0, 48)
-                DividerLine.Size = UDim2.new(1, 0, 0, 1)
-            end
-        end
-
-        Tabs.InputBegan:Connect(function(Input: InputObject)
-            if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
-                return
-            end
-            -- A short press still selects a tab; moving while holding re-docks the tab bar.
-            TabsDragInput = Input
-            TabsDragStart = Input.Position
-            TabsDragMoved = false
-        end)
-
-        UserInputService.InputChanged:Connect(function(Input: InputObject)
-            if not TabsDragInput then return end
-            if Input == TabsDragInput or Input.UserInputType == Enum.UserInputType.MouseMovement then
-                if (Input.Position - TabsDragStart).Magnitude >= TabsDragThreshold then
-                    TabsDragMoved = true
-                end
-            end
-        end)
-
-        UserInputService.InputEnded:Connect(function(Input: InputObject)
-            if not TabsDragInput or (Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch) then
-                return
-            end
-            if TabsDragMoved then
-                local Pos = Input.Position
-                local FramePos = MainFrame.AbsolutePosition
-                local FrameSize = MainFrame.AbsoluteSize
-                local Distances = {
-                    Left = math.abs(Pos.X - FramePos.X),
-                    Right = math.abs(Pos.X - (FramePos.X + FrameSize.X)),
-                    Top = math.abs(Pos.Y - FramePos.Y),
-                    Bottom = math.abs(Pos.Y - (FramePos.Y + FrameSize.Y)),
-                }
-                local Dock = "Top"
-                local Best = math.huge
-                for Name, Distance in Distances do
-                    if Distance < Best then Best = Distance; Dock = Name end
-                end
-                SetTabsDock(Dock)
-            end
-            TabsDragInput = nil
-            TabsDragMoved = false
-        end)
 
         --// Container \\--
 Container = New("Frame", {
@@ -13466,8 +13380,8 @@ Container = New("Frame", {
     end,
     ClipsDescendants = true,
     Name = "Container",
-    Position = UDim2.new(0, 0, 0, 94),
-    Size = UDim2.new(1, 0, 1, -115),
+    Position = UDim2.fromOffset(SidebarWidth, 49),
+    Size = UDim2.new(1, -SidebarWidth, 1, -70),
     Parent = MainFrame,
 })
         New("UIPadding", {
@@ -13879,10 +13793,11 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
     BackgroundColor3 = "SelectedColor",
     BackgroundTransparency = 1,
-    Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 40),
+    AutomaticSize = Enum.AutomaticSize.X,
+    Size = UDim2.new(0, 0, 1, 0),
     Text = "",
     LayoutOrder = Order,
-    Parent = Tabs,
+    Parent = ParentTab.SubTabBar,
 })
             table.insert(
                 Library.Corners,
@@ -13940,7 +13855,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = if TabsDock == "Left" or TabsDock == "Right" then UDim2.new(1, -16, 0, 40) else UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, 0, 0, 40),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15599,7 +15514,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, 0, 0, 40),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15992,7 +15907,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, 0, 0, 40),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
