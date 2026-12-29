@@ -184,23 +184,22 @@ local Style = {
     Fast = 0.14,
     Normal = 0.20,
     Slow = 0.26,
-Palette = {
-    BackgroundColor = Color3.fromHex("0E0E10"),
-    SidebarColor    = Color3.fromHex("131316"),
-    MainColor       = Color3.fromHex("1A1A1F"),
-    HoverColor      = Color3.fromHex("2A2A32"),
-    SelectedColor   = Color3.fromHex("32323C"),
-    OutlineColor    = Color3.fromHex("3A3A44"),
-    AccentColor     = Color3.fromHex("FF3737"),
-    FontColor       = Color3.fromHex("FFFFFF"),
-    SecondaryColor  = Color3.fromHex("A6A6B0"),
-    DisabledColor   = Color3.fromHex("5E5E68"),
-    OnAccentColor   = Color3.fromHex("FFFFFF"),
-    GlassTransparency = 0.10,
-    Mono = Font.fromEnum(Enum.Font.RobotoMono),
-    Font = Font.fromEnum(Enum.Font.BuilderSans),
-    BackgroundImage = "",
-},
+    Palette = {
+        BackgroundColor = Color3.fromHex("0B1724"),
+        SidebarColor = Color3.fromHex("0D2032"),
+        MainColor = Color3.fromHex("12283B"),
+        HoverColor = Color3.fromHex("1A3850"),
+        SelectedColor = Color3.fromHex("214B68"),
+        OutlineColor = Color3.fromHex("2A4D68"),
+        AccentColor = Color3.fromHex("FF3737"),
+        FontColor = Color3.fromHex("FFFFFF"),
+        SecondaryColor = Color3.fromHex("A0A0A0"),
+        DisabledColor = Color3.fromHex("606060"),
+        OnAccentColor = Color3.fromHex("FFFFFF"),
+        Mono = Font.fromEnum(Enum.Font.RobotoMono),
+        Font = Font.fromEnum(Enum.Font.BuilderSans),
+        BackgroundImage = "",
+    },
 }
 Style.Palette.DarkColor = Style.Palette.BackgroundColor
 Style.Palette.WhiteColor = Style.Palette.FontColor
@@ -211,11 +210,6 @@ local Library = {
     Style = Style,
     LocalPlayer = LocalPlayer,
     IsRobloxFocused = true,
-
-    FloatingButton = nil,
-FloatingIcon = nil,
-FloatingHint = nil,
-Blur = nil,
 
     --// Device \\--
     DevicePlatform = nil,
@@ -342,14 +336,6 @@ Blur = nil,
     OriginalMouseIconEnabled = UserInputService.MouseIconEnabled,
     ShowCursorBinding = string.sub(tostring({}), 10),
 
-    --// Floating / Extras \\--
-    FloatingButton = nil,
-    FloatingIcon = nil,
-    FloatingHint = nil,
-    Blur = nil,
-    ViewTab = nil,
-    KeybindTab = nil,
-
     --// Image Manager \\--
     ImageManager = CustomImageManager,
 
@@ -418,17 +404,17 @@ local Templates = {
     },
 
     --// Library \\--
-        Window = {
+    Window = {
         Title = "Basalt",
         CornerMarks = true,
-        ShowLogo = false,
+        ShowLogo = true,
         ActiveMarker = true,
         Subtitle = "",
         Pattern = "None",
         Footer = "No Footer",
 
         Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(620, 460),
+        Size = UDim2.fromOffset(760, 580),
         IconSize = UDim2.fromOffset(30, 30),
 
         AutoShow = true,
@@ -473,9 +459,6 @@ local Templates = {
 
         --// Background \\--
         BackgroundImage = "",
-
-        Glass = true,                 -- ✅ aqui dentro
-        ShowFloatingButton = true,    -- ✅ aqui dentro
 
         --// Animations \\--
         Animations = {
@@ -869,9 +852,16 @@ function Motion.timer(bar, duration, reverse)
     end
     local elapsed = 0
     local connection
+    local finished = false
     local function finish()
-        connection:Disconnect()
-        Motion.timers[connection] = nil
+        if finished then
+            return
+        end
+        finished = true
+        if connection then
+            connection:Disconnect()
+            Motion.timers[connection] = nil
+        end
     end
     connection = RunService.Heartbeat:Connect(function(dt)
         if not Motion.enabled() or not bar.Parent then
@@ -2127,84 +2117,6 @@ local Overlay = New("Frame", {
 Library.Floats = Floats
 Library.Overlay = Overlay
 
---// Efeitos animados \\--
-Library.FX = { items = {}, clock = 0 }
-
-function Library.FX.add(object, update, always)
-    Library.FX.items[object] = { update = update, always = always }
-end
-
-function Library.FX.spin(stroke, speed, always)
-    local gradient = New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.35, 0.8),
-            NumberSequenceKeypoint.new(0.65, 0.8), NumberSequenceKeypoint.new(1, 0),
-        }),
-        Parent = stroke,
-    })
-    Library.FX.add(gradient, function(t) gradient.Rotation = (t * speed) % 360 end, always)
-end
-
-function Library.FX.slide(object, middle, speed)
-    local function sequence()
-        local color = if typeof(middle) == "function" then middle() else middle
-        return ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-            ColorSequenceKeypoint.new(0.5, color),
-            ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
-        })
-    end
-    local gradient = New("UIGradient", { Color = sequence(), Parent = object })
-    Library:AddToRegistry(gradient, { Color = sequence })
-    Library.FX.add(gradient, function(t) gradient.Offset = Vector2.new((t * speed) % 2 - 1, 0) end)
-end
-
-function Library.FX.pop(object, from)
-    if Library.Unloaded or Library.Animations.Enabled == false then return end
-    local scale = object:FindFirstChild("PopScale") or New("UIScale", { Name = "PopScale", Parent = object })
-    scale.Scale = from or 0.6
-    TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-end
-
-function Library.FX.ripple(button)
-    Library:GiveSignal(button.InputBegan:Connect(function(input)
-        local kind = input.UserInputType
-        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
-        if Library.Unloaded or Library.Animations.Enabled == false then return end
-
-        local clip = New("Frame", {
-            BackgroundTransparency = 1, ClipsDescendants = true,
-            Size = UDim2.fromScale(1, 1), ZIndex = button.ZIndex + 1, Parent = button,
-        })
-        local x = (input.Position.X - button.AbsolutePosition.X) / Library.DPIScale
-        local y = (input.Position.Y - button.AbsolutePosition.Y) / Library.DPIScale
-        local circle = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
-            BackgroundColor3 = "AccentColor", BackgroundTransparency = 0.55,
-            ZIndex = clip.ZIndex, Parent = clip,
-        })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = circle })
-        local size = button.AbsoluteSize.X / Library.DPIScale * 2.2
-        local tween = TweenService:Create(circle, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {
-            Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
-        })
-        tween.Completed:Once(function() clip:Destroy() end)
-        tween:Play()
-    end))
-end
-
-Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
-    if Library.Unloaded or Library.Animations.Enabled == false then return end
-    Library.FX.clock += dt
-    for object, item in Library.FX.items do
-        if not object.Parent then
-            Library.FX.items[object] = nil
-        elseif item.always or Library.Toggled then
-            item.update(Library.FX.clock, dt)
-        end
-    end
-end))
-
 --// Cursor
 local Cursor
 local CursorCross
@@ -2672,7 +2584,6 @@ function Library:MakeDraggable(
     local InputChanged
 
     local SnapGuideX, SnapGuideY
-    local dragTween
 
     local function GetSnapGuides()
         if not SnapGuideX then
@@ -2705,14 +2616,11 @@ function Library:MakeDraggable(
     end
 
     local function HideSnapGuides()
-        if SnapGuideX then SnapGuideX.Visible = false end
-        if SnapGuideY then SnapGuideY.Visible = false end
-    end
-
-    local function StopDragTween()
-        if dragTween then
-            dragTween:Cancel()
-            dragTween = nil
+        if SnapGuideX then
+            SnapGuideX.Visible = false
+        end
+        if SnapGuideY then
+            SnapGuideY.Visible = false
         end
     end
 
@@ -2720,8 +2628,6 @@ function Library:MakeDraggable(
         if not IsClickInput(Input) or IsMainWindow and Library.CantDragForced then
             return
         end
-
-        StopDragTween()
 
         StartPos = Input.Position
         FramePos = UI.Position
@@ -2734,7 +2640,6 @@ function Library:MakeDraggable(
 
             Dragging = false
             HideSnapGuides()
-            StopDragTween()
 
             if Changed and Changed.Connected then
                 Changed:Disconnect()
@@ -2751,7 +2656,6 @@ function Library:MakeDraggable(
         then
             Dragging = false
             HideSnapGuides()
-            StopDragTween()
 
             if Changed and Changed.Connected then
                 Changed:Disconnect()
@@ -2798,13 +2702,7 @@ function Library:MakeDraggable(
                 end
             end
 
-            -- Deslizamento suave (inércia)
-            local targetPos = UDim2.new(FramePos.X.Scale, NewX, FramePos.Y.Scale, NewY)
-            StopDragTween()
-            dragTween = TweenService:Create(UI, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Position = targetPos,
-            })
-            dragTween:Play()
+            UI.Position = UDim2.new(FramePos.X.Scale, NewX, FramePos.Y.Scale, NewY)
         end
     end)
 
@@ -2812,8 +2710,6 @@ function Library:MakeDraggable(
     Library:GiveSignal(InputBegan)
 
     UI.Destroying:Once(function()
-        StopDragTween()
-
         if InputChanged and InputChanged.Connected then
             InputChanged:Disconnect()
         end
@@ -2826,8 +2722,12 @@ function Library:MakeDraggable(
             Changed:Disconnect()
         end
 
-        if SnapGuideX then SnapGuideX:Destroy() end
-        if SnapGuideY then SnapGuideY:Destroy() end
+        if SnapGuideX then
+            SnapGuideX:Destroy()
+        end
+        if SnapGuideY then
+            SnapGuideY:Destroy()
+        end
 
         local IdxChanged = table.find(Library.Signals, InputChanged)
         if IdxChanged then
@@ -3011,9 +2911,9 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 
     if Showing then
-        local TweenInfo = Library.TabTransitionInfo
-            or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        local Offset = Library.TabSwipeOffset or Style.Travel
+        local TransitionInfo = Library.TabTransitionInfo
+            or TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        local Offset = math.max(1, Library.TabSwipeOffset or math.min(Style.Travel, 18))
         local SwipeFrom = string.lower(Library.TabSwipeFrom or "bottom")
         local StartPosition
         local StartingPositions = {
@@ -3047,7 +2947,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
         TabContainer.Position = StartPosition
         TabContainer.Visible = true
 
-        local Tween = Motion.create(TabContainer, TweenInfo, {
+        local Tween = Motion.create(TabContainer, TransitionInfo, {
             Position = UDim2.fromScale(0, 0)
         })
 
@@ -6177,7 +6077,7 @@ do
                 Image = CustomImageManager.GetAsset("TransparencyTexture"),
                 ScaleType = Enum.ScaleType.Tile,
                 Size = UDim2.fromOffset(BarWidth, MapSize),
-                TileSize = UDim2.fromOffset(18, 18),
+                TileSize = UDim2.fromOffset(8, 8),
                 Parent = ColorHolder,
             })
 
@@ -7603,7 +7503,6 @@ do
             end
 
             ApplyButtonIcon(Button, Button.Icon)
-            Library.FX.ripple(Base)
 
             return Base, Stroke
         end
@@ -8099,7 +7998,6 @@ do
         function Toggle:SetValue(Value)
             Toggle.Value = Value
             Toggle:Display()
-            Library.FX.pop(Checkbox)
 
             for _, Addon in Toggle.Addons do
                 if Addon.Type == "KeyPicker" and Addon.SyncToggleState then
@@ -8353,7 +8251,7 @@ do
             Motion.create(Label, Library.TweenInfo, {
                 TextTransparency = Toggle.Value and 0 or 0.4,
             }):Play()
-            Motion.create(Ball, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Motion.create(Ball, Library.TweenInfo, {
                 AnchorPoint = Vector2.new(Offset, 0),
                 Position = UDim2.fromScale(Offset, 0),
             }):Play()
@@ -8789,7 +8687,7 @@ do
             Destroyed = false,
 
             Text = Info.Text,
-            Value = math.clamp(Round(Info.Default, Info.Rounding), Info.Min, Info.Max),
+            Value = Info.Default,
 
             Min = Info.Min,
             Max = Info.Max,
@@ -8842,7 +8740,6 @@ do
             Size = UDim2.new(1, 0, 0, Style.Grid * 5),
             Text = "",
             Parent = Holder,
-            ClipsDescendants = true,
         })
 
         New("UIStroke", {
@@ -8887,26 +8784,13 @@ do
             })
         end
 
-        local FillTrack = New("Frame", {
-            Name = "SliderFillTrack",
-            BackgroundColor3 = "OutlineColor",
-            BackgroundTransparency = 0,
+        local Fill = New("Frame", {
+            BackgroundColor3 = "AccentColor",
             AnchorPoint = Vector2.new(0, 1),
-            Position = UDim2.new(0, 4, 1, -3),
-            Size = UDim2.new(1, -8, 0, 4),
-            ClipsDescendants = true,
+            Position = UDim2.fromScale(0, 1),
+            Size = UDim2.new(0.5, 0, 0, Style.Stroke * 2),
             ZIndex = Bar.ZIndex + 1,
             Parent = Bar,
-        })
-
-        local Fill = New("Frame", {
-            Name = "SliderFill",
-            BackgroundColor3 = "AccentColor",
-            BorderSizePixel = 0,
-            Position = UDim2.fromScale(0, 0),
-            Size = UDim2.new(0, 0, 1, 0),
-            ZIndex = FillTrack.ZIndex + 1,
-            Parent = FillTrack,
         })
 
         table.insert(
@@ -8924,23 +8808,6 @@ do
                 Parent = Fill,
             })
         )
-
-        table.insert(
-            Library.Corners,
-            New("UICorner", {
-                CornerRadius = UDim.new(1, 0),
-                Parent = FillTrack,
-            })
-        )
-        table.insert(
-            Library.Corners,
-            New("UICorner", {
-                CornerRadius = UDim.new(1, 0),
-                Parent = Fill,
-            })
-        )
-
-        Library.FX.slide(Fill, Color3.fromRGB(150, 150, 150), 0.9)
 
         function Slider:UpdateColors()
             if Library.Unloaded then
@@ -8962,15 +8829,6 @@ do
 
         local fillTween
         local draggingFill = false
-
-        local function FormatSliderNumber(Value)
-            if Slider.Rounding > 0 then
-                return string.format("%." .. Slider.Rounding .. "f", Value)
-            end
-
-            return string.format("%.0f", Value)
-        end
-
         function Slider:Display()
             if Library.Unloaded then
                 return
@@ -8986,17 +8844,17 @@ do
             else
                 if Info.Compact then
                     DisplayLabel.Text =
-                        string.format("%s: %s%s%s", Slider.Text, Slider.Prefix, FormatSliderNumber(Slider.Value), Slider.Suffix)
+                        string.format("%s: %s%s%s", Slider.Text, Slider.Prefix, Slider.Value, Slider.Suffix)
                 elseif Info.HideMax then
-                    DisplayLabel.Text = string.format("%s%s%s", Slider.Prefix, FormatSliderNumber(Slider.Value), Slider.Suffix)
+                    DisplayLabel.Text = string.format("%s%s%s", Slider.Prefix, Slider.Value, Slider.Suffix)
                 else
                     DisplayLabel.Text = string.format(
-                        "%s%s%s     /     %s%s%s",
+                        "%s%s%s/%s%s%s",
                         Slider.Prefix,
-                        FormatSliderNumber(Slider.Value),
+                        Slider.Value,
                         Slider.Suffix,
                         Slider.Prefix,
-                        FormatSliderNumber(Slider.Max),
+                        Slider.Max,
                         Slider.Suffix
                     )
                 end
@@ -9004,7 +8862,7 @@ do
 
             local Range = Slider.Max - Slider.Min
             local X = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
-            local goal = UDim2.new(X, 0, 1, 0)
+            local goal = UDim2.new(X, 0, 0, Style.Stroke * 2)
             if fillTween then
                 StopTween(fillTween, true)
                 fillTween = nil
@@ -9152,7 +9010,7 @@ do
                 end
 
                 if IsRightClick or IsDoubleTap then
-                    InputTextBox.Text = FormatSliderNumber(Slider.Value)
+                    InputTextBox.Text = tostring(Slider.Value)
                     InputTextBox.Visible = true
                     DisplayLabel.Visible = false
 
@@ -9181,40 +9039,32 @@ do
                 fillTween = nil
             end
             local dt = 0
-while IsDragInput(Input) and not Slider.Destroyed do
-    local Location = if Input.UserInputType == Enum.UserInputType.Touch
-        then Input.Position.X
-        else UserInputService:GetMouseLocation().X
-    local TrackStart = FillTrack.AbsolutePosition.X
-    local TrackWidth = math.max(1, FillTrack.AbsoluteSize.X)
-    local Scale = math.clamp((Location - TrackStart) / TrackWidth, 0, 1)
+            while IsDragInput(Input) and not Slider.Destroyed do
+                local Location = if Input.UserInputType == Enum.UserInputType.Touch then Input.Position.X else UserInputService:GetMouseLocation().X
+                local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / math.max(1, Bar.AbsoluteSize.X), 0, 1)
 
-    local OldValue = Slider.Value
-    local Range = Slider.Max - Slider.Min
-    Slider.Value = if Range > 0
-        then math.clamp(Round(Slider.Min + (Range * Scale), Slider.Rounding), Slider.Min, Slider.Max)
-        else Slider.Min
+                local OldValue = Slider.Value
+                local Range = Slider.Max - Slider.Min
+                Slider.Value = if Range > 0 then math.clamp(Round(Slider.Min + (Range * Scale), Slider.Rounding), Slider.Min, Slider.Max) else Slider.Min
 
-    if Slider.Value ~= OldValue then
-        Slider:Display()
-        Slider:RunChanged()
-    end
-
-    local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
-    local alpha = if Motion.enabled() then 1 - math.exp(-42 * dt) else 1
-    local current = Fill.Size.X.Scale
-    local displayX = current + (x - current) * alpha
-    Fill.Size = UDim2.new(displayX, 0, 1, 0)
-    dt = RunService.RenderStepped:Wait()
-end
-
-draggingFill = false
-if not Slider.Destroyed and not Library.Unloaded then
-    local Range = Slider.Max - Slider.Min
-    local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
-    fillTween = Motion.create(Fill, Library.TweenInfo, { Size = UDim2.new(x, 0, 1, 0) })
-    fillTween:Play()
-end
+                if Slider.Value ~= OldValue then
+                    Slider:Display()
+                    Slider:RunChanged()
+                end
+                local Range = Slider.Max - Slider.Min
+                local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
+                local alpha = if Motion.enabled() then 1 - math.exp(-42 * dt) else 1
+                local current = Fill.Size.X.Scale
+                Fill.Size = UDim2.new(current + (x - current) * alpha, 0, 0, Style.Stroke * 2)
+                dt = RunService.RenderStepped:Wait()
+            end
+            draggingFill = false
+            if not Slider.Destroyed and not Library.Unloaded then
+                local Range = Slider.Max - Slider.Min
+                local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
+                fillTween = Motion.create(Fill, Library.TweenInfo, { Size = UDim2.new(x, 0, 0, Style.Stroke * 2) })
+                fillTween:Play()
+            end
 
             if Library.ActiveTab then
                 for _, Side in Library.ActiveTab.Sides do
@@ -12246,19 +12096,6 @@ function Library:Notify(...)
         Data.SoundId = select(3, ...)
         Data.Volume = select(4, ...) or 3
     end
-    -- Impede que o aviso de Line Lag seja duplicado enquanto ainda estiver ativo.
-    local notificationText = (tostring(Data.Title or "") .. " " .. tostring(Data.Description or "")):lower():gsub("[^%w]", "")
-    if notificationText:find("linelag", 1, true) then
-        for _, existingData in pairs(Library.Notifications) do
-            if existingData and not existingData.Destroyed then
-                local existingText = (tostring(existingData.Title or "") .. " " .. tostring(existingData.Description or "")):lower():gsub("[^%w]", "")
-                if existingText:find("linelag", 1, true) then
-                    return existingData
-                end
-            end
-        end
-    end
-
     Data.Destroyed = false
 
     local DeletedInstance = false
@@ -12317,7 +12154,7 @@ function Library:Notify(...)
         Parent = ContentHolder,
     })
 
-        local CloseButton
+    local CloseButton
     if Data.Closable then
         CloseButton = Library:CreateIcon(CloseIcon, {
             AnchorPoint = Vector2.new(1, 0),
@@ -12326,7 +12163,6 @@ function Library:Notify(...)
             Position = UDim2.new(1, -8, 0, 8),
             Size = UDim2.fromOffset(14, 14),
             ZIndex = 6,
-            BackgroundTransparency = 1,
             Parent = Holder,
         }, true)
 
@@ -12340,6 +12176,7 @@ function Library:Notify(...)
             Data:Destroy("user")
         end)
     end
+
     local ContentContainer = New("Frame", {
         BackgroundTransparency = 1,
         AutomaticSize = Enum.AutomaticSize.XY,
@@ -12588,18 +12425,6 @@ function Library:Notify(...)
 
     Data.Holder = Holder
 
-    -- Evita uma pilha infinita: mantém no máximo quatro notificações ativas.
-    while #NotifyOrder >= 4 do
-        local oldest = NotifyOrder[1]
-        local oldestData = oldest and Library.Notifications[oldest]
-        if oldestData then
-            oldestData:Destroy("overflow")
-        else
-            table.remove(NotifyOrder, 1)
-            if oldest then Library.Notifications[oldest] = nil end
-        end
-    end
-
     table.insert(NotifyOrder, FakeBackground)
     Library.Notifications[FakeBackground] = Data
 
@@ -12638,7 +12463,6 @@ end
 
 function Library:CreateWindow(WindowInfo)
     WindowInfo = Library:Validate(WindowInfo, Templates.Window)
-
     local ViewportSize: Vector2 = workspace.CurrentCamera.ViewportSize
     if RunService:IsStudio() and ViewportSize.X <= 5 and ViewportSize.Y <= 5 then
         repeat
@@ -12646,7 +12470,6 @@ function Library:CreateWindow(WindowInfo)
             task.wait()
         until ViewportSize.X > 5 and ViewportSize.Y > 5
     end
-
 
     local MaxX = ViewportSize.X - 64
     local MaxY = ViewportSize.Y - 64
@@ -12966,6 +12789,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundColor3 = function()
                 return Library.Scheme.BackgroundColor
             end,
+            BackgroundTransparency = 0.14,
             Name = "Main",
             Text = "",
             Position = WindowInfo.Position,
@@ -12986,13 +12810,7 @@ function Library:CreateWindow(WindowInfo)
                 Parent = MainFrame,
             })
         )
-        do
-            local border = Library:AddOutline(MainFrame)
-            border.Color = Library.Scheme.AccentColor
-            border.Thickness = 1.8
-            Library:AddToRegistry(border, { Color = "AccentColor" })
-            Library.FX.spin(border, 70)
-        end
+        Library:AddOutline(MainFrame)
         Library:MakeLine(MainFrame, {
             Position = UDim2.fromOffset(0, 48),
             Size = UDim2.new(1, 0, 0, 1),
@@ -13058,14 +12876,6 @@ function Library:CreateWindow(WindowInfo)
         })
         Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
 
-        --// Top Bar \\-
-        TopBar = New("Frame", {
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 48),
-            Parent = MainFrame,
-        })
-        Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
-
         --// Title \\--
         TitleHolder = New("Frame", {
             BackgroundTransparency = 1,
@@ -13080,8 +12890,10 @@ function Library:CreateWindow(WindowInfo)
             Parent = TitleHolder,
         })
 
-        if WindowInfo.Icon then
-            WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
+        local CustomWindowIcon = WindowInfo.Icon and Library:GetCustomIcon(WindowInfo.Icon)
+
+        if CustomWindowIcon then
+            WindowIcon = Library:CreateIcon(CustomWindowIcon, {
                 Size = WindowInfo.IconSize,
                 Parent = TitleHolder,
             })
@@ -13100,6 +12912,15 @@ function Library:CreateWindow(WindowInfo)
                     Parent = WindowIcon,
                 })
             end
+        else
+            WindowIcon = New("TextLabel", {
+                BackgroundTransparency = 1,
+                Size = WindowInfo.IconSize,
+                Text = WindowInfo.Title:sub(1, 1),
+                TextScaled = true,
+                Visible = false,
+                Parent = TitleHolder,
+            })
         end
 
         WindowTitle = New("TextLabel", {
@@ -13113,7 +12934,19 @@ function Library:CreateWindow(WindowInfo)
             Parent = TitleHolder,
         })
 
-        Library.FX.slide(WindowTitle, function() return Library.Scheme.AccentColor end, 0.6)
+        if WindowInfo.Subtitle ~= "" then
+            subtitleLabel = New("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 1, -Style.Grid * 4),
+                Size = UDim2.new(1, 0, 0, Style.Grid * 4),
+                Text = WindowInfo.Subtitle,
+                TextSize = Style.Small,
+                TextColor3 = "SecondaryColor",
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Parent = WindowTitle,
+            })
+        end
 
         RefreshWindowTitleSize = function()
             local IconWidth = 0
@@ -13128,7 +12961,7 @@ function Library:CreateWindow(WindowInfo)
                 else UDim2.new(0, math.min(NaturalWidth, MaxWidth), 1, 0)
         end
         RefreshWindowTitleSize()
-        
+
         --// Top Right Bar \\--
         RightWrapper = New("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
@@ -13346,19 +13179,20 @@ function Library:CreateWindow(WindowInfo)
 
         --// Tabs \\--
         Tabs = New("ScrollingFrame", {
-            AutomaticCanvasSize = Enum.AutomaticSize.X,
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
             BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarImageTransparency = 1,
             ScrollBarThickness = 0,
-            ScrollingDirection = Enum.ScrollingDirection.X,
-            Size = UDim2.new(1, 0, 0, 44),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Size = UDim2.new(0, InitialLeftWidth, 1, -69),
             Parent = MainFrame,
         })
-        local TabsLayout = New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Vertical,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
         })
@@ -13370,94 +13204,6 @@ function Library:CreateWindow(WindowInfo)
             Parent = Tabs,
         })
 
-        --// Movable tab sidebar: drag the empty area of the tab strip and release near an edge.
-        local TabsDock = "Top"
-        local TabsDragInput: InputObject? = nil
-        local TabsDragStart = Vector2.zero
-        local TabsDragMoved = false
-        local TabsDragThreshold = 10
-
-        local function SetTabsDock(Dock: string)
-            TabsDock = Dock
-            local Vertical = Dock == "Left" or Dock == "Right"
-            local SideWidth = 148
-            local BarHeight = 44
-            TabsLayout.FillDirection = if Vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
-            Tabs.ScrollingDirection = if Vertical then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.X
-            Tabs.AutomaticCanvasSize = if Vertical then Enum.AutomaticSize.Y else Enum.AutomaticSize.X
-            if Vertical then
-                Tabs.Size = UDim2.new(0, SideWidth, 1, -115)
-                Tabs.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else 0, 0, 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-                for _, Child in Tabs:GetChildren() do
-                    if Child:IsA("TextButton") then
-                        Child.Size = UDim2.new(1, -16, 0, 40)
-                    end
-                end
-                Container.Position = UDim2.new(if Dock == "Right" then 0 else 0, if Dock == "Right" then 0 else SideWidth, 0, 49)
-                Container.Size = UDim2.new(1, -SideWidth, 1, -70)
-                DividerLine.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else SideWidth, 0, 49)
-                DividerLine.Size = UDim2.new(0, 1, 1, -70)
-            else
-                Tabs.Size = UDim2.new(1, 0, 0, BarHeight)
-                Tabs.Position = UDim2.fromOffset(0, if Dock == "Bottom" then MainFrame.AbsoluteSize.Y - 65 else 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-                for _, Child in Tabs:GetChildren() do
-                    if Child:IsA("TextButton") then
-                        Child.Size = UDim2.fromOffset(132, 36)
-                    end
-                end
-                Container.Position = UDim2.fromOffset(0, Dock == "Bottom" and 49 or 94)
-                Container.Size = UDim2.new(1, 0, 1, -115)
-                DividerLine.Position = UDim2.fromOffset(0, 48)
-                DividerLine.Size = UDim2.new(1, 0, 0, 1)
-            end
-        end
-
-        Tabs.InputBegan:Connect(function(Input: InputObject)
-            if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
-                return
-            end
-            -- A short press still selects a tab; moving while holding re-docks the tab bar.
-            TabsDragInput = Input
-            TabsDragStart = Input.Position
-            TabsDragMoved = false
-        end)
-
-        UserInputService.InputChanged:Connect(function(Input: InputObject)
-            if not TabsDragInput then return end
-            if Input == TabsDragInput or Input.UserInputType == Enum.UserInputType.MouseMovement then
-                if (Input.Position - TabsDragStart).Magnitude >= TabsDragThreshold then
-                    TabsDragMoved = true
-                end
-            end
-        end)
-
-        UserInputService.InputEnded:Connect(function(Input: InputObject)
-            if not TabsDragInput or (Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch) then
-                return
-            end
-            if TabsDragMoved then
-                local Pos = Input.Position
-                local FramePos = MainFrame.AbsolutePosition
-                local FrameSize = MainFrame.AbsoluteSize
-                local Distances = {
-                    Left = math.abs(Pos.X - FramePos.X),
-                    Right = math.abs(Pos.X - (FramePos.X + FrameSize.X)),
-                    Top = math.abs(Pos.Y - FramePos.Y),
-                    Bottom = math.abs(Pos.Y - (FramePos.Y + FrameSize.Y)),
-                }
-                local Dock = "Top"
-                local Best = math.huge
-                for Name, Distance in Distances do
-                    if Distance < Best then Best = Distance; Dock = Name end
-                end
-                SetTabsDock(Dock)
-            end
-            TabsDragInput = nil
-            TabsDragMoved = false
-        end)
-
         --// Container \\--
 Container = New("Frame", {
     AnchorPoint = Vector2.new(0, 0),
@@ -13466,8 +13212,8 @@ Container = New("Frame", {
     end,
     ClipsDescendants = true,
     Name = "Container",
-    Position = UDim2.new(0, 0, 0, 94),
-    Size = UDim2.new(1, 0, 1, -115),
+    Position = UDim2.new(0, InitialLeftWidth, 0, 49),
+    Size = UDim2.new(1, -InitialLeftWidth, 1, -69),
     Parent = MainFrame,
 })
         New("UIPadding", {
@@ -13808,9 +13554,21 @@ Container = New("Frame", {
     end
 
     function Window:SetSidebarWidth(Width)
-        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
-        Width = math.max(48, tonumber(Width) or 48)
-        LastExpandedWidth = Width
+        Width = tonumber(Width) or InitialLeftWidth
+        if Width <= WindowInfo.SidebarCompactWidth then
+            Width = WindowInfo.SidebarCompactWidth
+        else
+            Width = math.max(WindowInfo.MinSidebarWidth, Width)
+            LastExpandedWidth = Width
+        end
+        Width = math.min(Width, math.max(WindowInfo.SidebarCompactWidth, MainFrame.AbsoluteSize.X - 180))
+        Tabs.Size = UDim2.new(0, Width, 1, -69)
+        Container.Position = UDim2.new(0, Width, 0, 49)
+        Container.Size = UDim2.new(1, -Width, 1, -69)
+        DividerLine.Position = UDim2.fromOffset(Width, 0)
+        TitleHolder.Size = UDim2.new(0, Width, 1, 0)
+        RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
+        RefreshWindowTitleSize()
         return Width
     end
 
@@ -13940,7 +13698,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = if TabsDock == "Left" or TabsDock == "Right" then UDim2.new(1, -16, 0, 40) else UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -13952,10 +13710,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
@@ -14490,8 +14248,6 @@ Container = New("Frame", {
                     Parent = Button,
                 }); table.insert(Library.SpecificCorners, ButtonCorner)
 
-                Library.FX.ripple(Button)
-
                 local ButtonContent = New("Frame", {
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     AutomaticSize = Enum.AutomaticSize.X,
@@ -14842,13 +14598,7 @@ Container = New("Frame", {
                 New("UIListLayout", {
                     Parent = GroupboxHolder,
                 })
-                local outline = Library:AddOutline(GroupboxHolder)
-                local function light(key)
-                    Library.Registry[outline].Color = key
-                    Motion.create(outline, Library.TweenInfo, { Color = Library.Scheme[key] }):Play()
-                end
-                GroupboxHolder.MouseEnter:Connect(function() light("AccentColor") end)
-                GroupboxHolder.MouseLeave:Connect(function() light("OutlineColor") end)
+                Library:AddOutline(GroupboxHolder)
 
                 GroupboxTop = New("Frame", {
                     AutomaticSize = Enum.AutomaticSize.Y,
@@ -15277,9 +15027,6 @@ Container = New("Frame", {
         end
 
         local function SetButtonActive(Active: boolean)
-            if Active and TabIcon then
-                Library.FX.pop(TabIcon, 0.3)
-            end
             if TabStroke then
                 local StrokeTween = Motion.create(TabStroke, Library.TweenInfo, {
                     Color = Active and Library.Scheme.AccentColor or Library.Scheme.OutlineColor,
@@ -15358,6 +15105,9 @@ Container = New("Frame", {
                 return
             end
 
+            local WindowSizeBeforeTabChange = MainFrame.Size
+            local WindowPositionBeforeTabChange = MainFrame.Position
+
             if Library.ActiveTab then
                 Library.ActiveTab:Hide()
             end
@@ -15370,6 +15120,15 @@ Container = New("Frame", {
 
             Library:PlayTabAnimation(Tab, true)
             Tab:RefreshSides()
+
+            MainFrame.Size = WindowSizeBeforeTabChange
+            MainFrame.Position = WindowPositionBeforeTabChange
+            task.defer(function()
+                if not Library.Unloaded and MainFrame and MainFrame.Parent then
+                    MainFrame.Size = WindowSizeBeforeTabChange
+                    MainFrame.Position = WindowPositionBeforeTabChange
+                end
+            end)
 
             if Library.Searching then
                 Library:UpdateSearch(Library.SearchText)
@@ -15599,7 +15358,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15611,10 +15370,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
@@ -15992,7 +15751,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -16004,10 +15763,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
@@ -16724,6 +16483,26 @@ Container = New("Frame", {
         return Dialog
     end
 
+    local FloatingCloseRequested = false
+    local FloatingToggleRequested = false
+    local FloatingToggleButton = nil
+    local FloatingWindowSize = MainFrame.Size
+    local FloatingWindowPosition = MainFrame.Position
+    local FloatingWindowScale = MainFrame:FindFirstChildOfClass("UIScale")
+    local FloatingOriginalScale = FloatingWindowScale and FloatingWindowScale.Scale or 1
+    local FloatingShrinkScale = 0.025
+    local FloatingAnimationInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+    local function GetFloatingButtonPosition()
+        local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
+        local FrameSize = MainFrame.AbsoluteSize
+        local Anchor = MainFrame.AnchorPoint
+        return UDim2.fromOffset(
+            ButtonCenter.X - FrameSize.X * 0.5 + FrameSize.X * Anchor.X,
+            ButtonCenter.Y - FrameSize.Y * 0.5 + FrameSize.Y * Anchor.Y
+        )
+    end
+
     function Window:Toggle(Value: boolean?)
         if Value ~= nil and Library.Toggled == Value and MainFrame.Visible == Value then
             return
@@ -16745,7 +16524,51 @@ Container = New("Frame", {
             Library.Toggled = not Library.Toggled
         end
 
-        if Motion.enabled() and Library.Animations.ToggleWindow == true then
+        local UseFloatingToggleAnimation = FloatingToggleButton ~= nil
+        FloatingToggleRequested = false
+        FloatingCloseRequested = false
+
+        if UseFloatingToggleAnimation and Motion.enabled() and FloatingWindowScale then
+            MainFrame.Parent = ScreenGui
+
+            if Library.Toggled then
+                FloatingWindowSize = MainFrame.Size
+                FloatingWindowPosition = MainFrame.Position
+                FloatingOriginalScale = FloatingWindowScale.Scale
+                MainFrame.Position = GetFloatingButtonPosition()
+                FloatingWindowScale.Scale = FloatingShrinkScale
+                MainFrame.Visible = true
+
+                local OpenTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
+                    Position = FloatingWindowPosition,
+                })
+                local OpenScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
+                    Scale = FloatingOriginalScale,
+                })
+                OpenTween:Play()
+                OpenScaleTween:Play()
+            else
+                local OriginalSize = MainFrame.Size
+                local OriginalPosition = MainFrame.Position
+                local TargetPosition = GetFloatingButtonPosition()
+                local CloseTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
+                    Position = TargetPosition,
+                })
+                local CloseScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
+                    Scale = FloatingShrinkScale,
+                })
+                CloseTween.Completed:Once(function(State)
+                    if State == Enum.PlaybackState.Completed and not Library.Unloaded and not Library.Toggled then
+                        MainFrame.Visible = false
+                        MainFrame.Size = FloatingWindowSize or OriginalSize
+                        MainFrame.Position = FloatingWindowPosition or OriginalPosition
+                        FloatingWindowScale.Scale = FloatingOriginalScale
+                    end
+                end)
+                CloseTween:Play()
+                CloseScaleTween:Play()
+            end
+        elseif Motion.enabled() and Library.Animations.ToggleWindow == true then
             if not FadeGroup then
                 FadeGroup = New("CanvasGroup", {
                     BackgroundTransparency = 1,
@@ -16813,6 +16636,143 @@ Container = New("Frame", {
 
     function Library:Toggle(Value: boolean?)
         return Window:Toggle(Value)
+    end
+
+    --// Floating Window Toggle \\--
+    local FloatingIconAsset = "rbxassetid://115015562457461"
+    pcall(function()
+        local AssetLoader = getcustomasset or getsynasset
+        if type(writefile) == "function" and type(AssetLoader) == "function" then
+            local IconFile = "VortexFloatingIcon.png"
+            if type(isfile) ~= "function" or not isfile(IconFile) then
+                writefile(IconFile, game:HttpGet("https://raw.githubusercontent.com/richardcastanheiro-dev/Basalt-LIB/main/image.png"))
+            end
+            FloatingIconAsset = AssetLoader(IconFile)
+        end
+    end)
+
+    FloatingToggleButton = New("ImageButton", {
+        Name = "VortexFloatingToggle",
+        AnchorPoint = Vector2.new(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.new(1, -24, 1, -24),
+        Size = UDim2.fromOffset(48, 48),
+        Image = "",
+        AutoButtonColor = false,
+        ZIndex = 1000,
+        Parent = ScreenGui,
+    })
+    New("ImageLabel", {
+        Name = "VortexIcon",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(0.68, 0.68),
+        Image = FloatingIconAsset,
+        ImageColor3 = Color3.new(1, 1, 1),
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 1001,
+        Parent = FloatingToggleButton,
+    })
+    local FloatingHubName = New("TextLabel", {
+        Name = "FloatingHubName",
+        AnchorPoint = Vector2.new(1, 0.5),
+        BackgroundColor3 = Library.Scheme.MainColor,
+        BackgroundTransparency = 0.12,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, -10, 0.5, 0),
+        Size = UDim2.fromOffset(160, 34),
+        Font = Enum.Font.GothamBold,
+        Text = tostring(WindowInfo.Title or "VORTEX"),
+        TextColor3 = Library.Scheme.FontColor,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 1001,
+        Parent = FloatingToggleButton,
+    })
+    New("UIPadding", {
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 10),
+        Parent = FloatingHubName,
+    })
+    New("UICorner", {
+        CornerRadius = UDim.new(0, 8),
+        Parent = FloatingHubName,
+    })
+    local FloatingDragging = false
+    local FloatingDragInput = nil
+    local FloatingDragStart = nil
+    local FloatingStartPosition = nil
+    local FloatingMoved = false
+
+    FloatingToggleButton.InputBegan:Connect(function(Input)
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        FloatingDragging = true
+        FloatingMoved = false
+        FloatingDragStart = Input.Position
+        FloatingStartPosition = FloatingToggleButton.Position
+        FloatingDragInput = Input
+
+        local EndConnection
+        EndConnection = Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End then
+                FloatingDragging = false
+                FloatingDragInput = nil
+                if EndConnection then
+                    EndConnection:Disconnect()
+                end
+            end
+        end)
+    end)
+
+    Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
+        if not FloatingDragging or not FloatingDragStart or not FloatingStartPosition then
+            return
+        end
+
+        if Input.UserInputType ~= Enum.UserInputType.MouseMovement and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        if FloatingDragInput and FloatingDragInput.UserInputType == Enum.UserInputType.Touch and Input ~= FloatingDragInput then
+            return
+        end
+
+        local Delta = Input.Position - FloatingDragStart
+        if math.abs(Delta.X) > 5 or math.abs(Delta.Y) > 5 then
+            FloatingMoved = true
+        end
+
+        if FloatingMoved then
+            FloatingToggleButton.Position = UDim2.new(
+                FloatingStartPosition.X.Scale,
+                FloatingStartPosition.X.Offset + Delta.X,
+                FloatingStartPosition.Y.Scale,
+                FloatingStartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end))
+
+    FloatingToggleButton.MouseButton1Click:Connect(function()
+        if FloatingMoved then
+            FloatingMoved = false
+            return
+        end
+        FloatingToggleRequested = true
+        if Library.Toggled then
+            FloatingCloseRequested = true
+        end
+        Window:Toggle()
+    end)
+    Window.FloatingToggleButton = FloatingToggleButton
+
+    function Window:SetFloatingToggleVisible(Visible: boolean)
+        FloatingToggleButton.Visible = Visible == true
     end
 
     if WindowInfo.EnableSidebarResize then
@@ -16978,7 +16938,12 @@ Container = New("Frame", {
         end
 
         if Input.KeyCode == Library.ToggleKeybind then
-            Library:Toggle()
+            -- Route the hotkey through the same animated path as the floating button.
+            FloatingToggleRequested = FloatingToggleButton ~= nil
+            if Library.Toggled then
+                FloatingCloseRequested = true
+            end
+            Window:Toggle()
         end
     end))
 
@@ -17821,502 +17786,4 @@ function Library:Unload()
 end
 
 getgenv().Library = Library
-
--- ============================================================
--- PATCH FINAL v5: inicializacao apos CreateWindow, botao transparente, logo,
--- animacao de recolher/abrir e notificacoes empilhadas.
-
-local OriginalCreateWindow = Library.CreateWindow
-
-local function InstallBasaltExtras(Window)
-    local ScreenGui = Library.ScreenGui
-    local MainFrame = Window and Window.MainFrame
-    if not ScreenGui or not ScreenGui.Parent or not MainFrame then return end
-
-    for _, child in ipairs(ScreenGui:GetChildren()) do
-        if child.Name == "FloatingToggle" or child.Name == "FloatingHint"
-            or child.Name == "BasaltToastHolder" then
-            child:Destroy()
-        end
-    end
-
-    local Button = Instance.new("ImageButton")
-    Button.Name = "FloatingToggle"
-    Button.AnchorPoint = Vector2.new(0.5, 0.5)
-    Button.Position = UDim2.new(1, -42, 1, -42)
-    Button.Size = UDim2.fromOffset(44, 44)
-    Button.BackgroundTransparency = 1
-    Button.BorderSizePixel = 0
-    Button.AutoButtonColor = false
-    Button.Image = ""
-    Button.ZIndex = 800
-    Button.Parent = ScreenGui
-
-    local Logo = Instance.new("ImageLabel")
-    Logo.Name = "BasaltLogo"
-    Logo.AnchorPoint = Vector2.new(0.5, 0.5)
-    Logo.Position = UDim2.fromScale(0.5, 0.5)
-    Logo.Size = UDim2.fromScale(1, 1)
-    Logo.BackgroundTransparency = 1
-    Logo.Image = ""
-    Logo.ScaleType = Enum.ScaleType.Fit
-    Logo.ZIndex = 801
-    Logo.Parent = Button
-
-    Library.FloatingButton = Button
-    Library.FloatingIcon = Logo
-    Library.FloatingHint = nil
-
-    task.spawn(function()
-        local ok, asset = pcall(function()
-            local getasset = getcustomasset or getsynasset
-            if not writefile or not getasset then error("Executor sem suporte a assets locais") end
-            local fileName = "BasaltLIB_Logo.png"
-            local data = game:HttpGet("https://raw.githubusercontent.com/richardcastanheiro-dev/Basalt-LIB/main/image.png")
-            writefile(fileName, data)
-            return getasset(fileName)
-        end)
-        if ok and Logo.Parent then
-            Logo.Image = asset
-        elseif Logo.Parent then
-            local fallback = Instance.new("TextLabel")
-            fallback.Name = "LogoFallback"
-            fallback.Size = UDim2.fromScale(1, 1)
-            fallback.BackgroundTransparency = 1
-            fallback.Text = "B"
-            fallback.TextColor3 = Library.Scheme.AccentColor
-            fallback.TextSize = 30
-            fallback.Font = Enum.Font.GothamBold
-            fallback.ZIndex = 802
-            fallback.Parent = Button
-        end
-    end)
-
-    Button.Active = true
-    Button.Selectable = false
-
-    do
-        local function ring(name)
-            local frame = Instance.new("Frame")
-            frame.Name = name
-            frame.AnchorPoint = Vector2.new(0.5, 0.5)
-            frame.Position = UDim2.fromScale(0.5, 0.5)
-            frame.Size = UDim2.fromScale(1.2, 1.2)
-            frame.BackgroundTransparency = 1
-            frame.ZIndex = 799
-            frame.Parent = Button
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(1, 0)
-            corner.Parent = frame
-            local stroke = Instance.new("UIStroke")
-            stroke.Thickness = 2.2
-            stroke.Color = Library.Scheme.AccentColor
-            stroke.Parent = frame
-            Library:AddToRegistry(stroke, { Color = "AccentColor" })
-            return frame, stroke
-        end
-
-        local halo, haloStroke = ring("Halo")
-        local wave, waveStroke = ring("Wave")
-        Library.FX.spin(haloStroke, 240, true)
-
-        local hover, grow = false, 0
-        Library:GiveSignal(Button.MouseEnter:Connect(function() hover = true end))
-        Library:GiveSignal(Button.MouseLeave:Connect(function() hover = false end))
-        Library:GiveSignal(Button.Activated:Connect(function() Library.FX.pop(Button, 0.65) end))
-
-        Library.FX.add(Logo, function(t, dt)
-            grow += ((hover and 0.22 or 0) - grow) * math.min(1, dt * 10)
-            local size = 1 + math.sin(t * 3) * 0.06 + grow
-            Logo.Size = UDim2.fromScale(size, size)
-            Logo.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 2) * 3)
-            Logo.Rotation = math.sin(t * 1.6) * 12
-            halo.Size = UDim2.fromScale(1.2 + grow, 1.2 + grow)
-            local phase = (t * 0.7) % 1
-            wave.Size = UDim2.fromScale(1.2 + phase * 0.8, 1.2 + phase * 0.8)
-            waveStroke.Transparency = 0.2 + phase * 0.8
-        end, true)
-    end
-
-    local dragInput, dragStart, startPosition
-    local moved = false
-    local dragThreshold = 6
-
-    Library:GiveSignal(Button.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then
-            return
-        end
-
-        dragInput = input
-        dragStart = input.Position
-        startPosition = Button.Position
-        moved = false
-    end))
-
-    Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
-        if not dragInput then return end
-
-        local isMouseMove = dragInput.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseMovement
-        local isTouchMove = dragInput.UserInputType == Enum.UserInputType.Touch
-            and input == dragInput
-
-        if not isMouseMove and not isTouchMove then return end
-
-        local delta = input.Position - dragStart
-        if delta.Magnitude > dragThreshold then
-            moved = true
-        end
-
-        if moved then
-            Button.Position = UDim2.new(
-                startPosition.X.Scale, startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
-            )
-        end
-    end))
-
-    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
-        if not dragInput then return end
-
-        local matchingEnd = input == dragInput
-            or (dragInput.UserInputType == Enum.UserInputType.MouseButton1
-                and input.UserInputType == Enum.UserInputType.MouseButton1)
-
-        if not matchingEnd then return end
-
-        local wasMoved = moved
-        dragInput, dragStart, startPosition = nil, nil, nil
-        moved = false
-
-        if not wasMoved then
-            Library:Toggle()
-        end
-    end))
-
-    Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
-        dragInput, dragStart, startPosition = nil, nil, nil
-        moved = false
-    end))
-
-    -- O estado de visibilidade original e mantido; apenas a janela se move.
-    local BaseToggle = Library.Toggle
-    local Busy = false
-    local OpenTweenInfo = TweenInfo.new(1.05, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-    local CloseTweenInfo = TweenInfo.new(0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-
-    local function SetBaseVisibility(value)
-        local animations = Library.Animations
-        local previousToggleAnimation
-
-        if type(animations) == "table" then
-            previousToggleAnimation = animations.ToggleWindow
-            animations.ToggleWindow = false
-        end
-
-        local ok, result = pcall(BaseToggle, Library, value)
-
-        if type(animations) == "table" then
-            animations.ToggleWindow = previousToggleAnimation
-        end
-
-        if not ok then
-            error(result, 0)
-        end
-
-        return result
-    end
-
-    local function captureWindowGeometry()
-        return {
-            Size = MainFrame.Size,
-            Position = MainFrame.Position,
-            AnchorPoint = MainFrame.AnchorPoint,
-            Rotation = MainFrame.Rotation,
-            BackgroundTransparency = MainFrame.BackgroundTransparency,
-            ClipsDescendants = MainFrame.ClipsDescendants,
-            AbsoluteCenter = MainFrame.AbsolutePosition + MainFrame.AbsoluteSize / 2,
-        }
-    end
-
-    local Saved = captureWindowGeometry()
-    local LastWindowSize = Saved.Size
-
-    local function toParentPoint(guiObject, absolutePoint)
-        local parent = guiObject.Parent
-        local origin = Vector2.zero
-
-        if parent and parent:IsA("GuiObject") then
-            origin = parent.AbsolutePosition
-        end
-
-        return absolutePoint - origin
-    end
-
-    local function restoreWindowGeometry(geometry)
-        if not MainFrame.Parent then return end
-
-        geometry = geometry or Saved
-        MainFrame.AnchorPoint = geometry.AnchorPoint
-        MainFrame.Position = geometry.Position
-        MainFrame.Size = geometry.Size
-        MainFrame.Rotation = geometry.Rotation
-        MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-        MainFrame.ClipsDescendants = geometry.ClipsDescendants
-    end
-
-    local function finishAnimation(tween, geometry, hideAfter)
-        tween.Completed:Once(function(playbackState)
-            if playbackState == Enum.PlaybackState.Completed and hideAfter then
-                if MainFrame.Parent then
-                    SetBaseVisibility(false)
-                end
-            end
-
-            if MainFrame.Parent then
-                restoreWindowGeometry(geometry)
-            end
-
-            Busy = false
-        end)
-    end
-
-    Library.Toggle = function(self, Value)
-        local opening
-        if typeof(Value) == "boolean" then
-            opening = Value
-        else
-            opening = not Library.Toggled
-        end
-
-        if Busy then return end
-
-        if not MainFrame.Parent or not Button.Parent then
-            return BaseToggle(self, Value)
-        end
-
-        if opening == Library.Toggled and MainFrame.Visible == opening then
-            return
-        end
-
-        Busy = true
-
-        local geometry = captureWindowGeometry()
-        local buttonCenter = Button.AbsolutePosition + Button.AbsoluteSize / 2
-
-        if opening then
-            local ok, result = pcall(SetBaseVisibility, true)
-            if not ok then
-                Busy = false
-                error(result, 0)
-            end
-
-            if not MainFrame.Parent then
-                Busy = false
-                return
-            end
-
-            local startPoint = toParentPoint(MainFrame, buttonCenter)
-            local targetPoint = toParentPoint(MainFrame, geometry.AbsoluteCenter)
-
-            MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-            MainFrame.Position = UDim2.fromOffset(startPoint.X, startPoint.Y)
-            -- Mantem o tamanho original desde o inicio; somente a posicao e animada.
-            -- Reutiliza exatamente o tamanho preservado no fechamento anterior.
-            geometry.Size = LastWindowSize or geometry.Size
-            MainFrame.Size = geometry.Size
-            MainFrame.Rotation = geometry.Rotation
-            MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-
-            local tween = TweenService:Create(
-                MainFrame,
-                OpenTweenInfo,
-                {
-                    Position = UDim2.fromOffset(targetPoint.X, targetPoint.Y),
-                }
-            )
-
-            tween:Play()
-            finishAnimation(tween, geometry, false)
-        else
-            -- Fechamento é o caminho inverso da abertura: a janela volta inteira
-            -- para o botão, sem encolher nem mudar de tamanho no percurso.
-            local startCenter = geometry.AbsoluteCenter
-            local startPosition = toParentPoint(MainFrame, startCenter)
-
-            MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-            MainFrame.Position = UDim2.fromOffset(startPosition.X, startPosition.Y)
-            MainFrame.Size = geometry.Size
-            MainFrame.Rotation = geometry.Rotation
-            MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-            MainFrame.ClipsDescendants = false
-
-            local duration = CloseTweenInfo.Time
-            local startedAt = os.clock()
-            local initialButtonLocal = toParentPoint(MainFrame, buttonCenter)
-            LastWindowSize = geometry.Size
-            local connection
-            local completed = false
-
-            local function finishClose()
-                if completed then return end
-                completed = true
-                if connection then
-                    connection:Disconnect()
-                    connection = nil
-                end
-                if MainFrame.Parent then
-                    LastWindowSize = MainFrame.Size
-                    SetBaseVisibility(false)
-                    restoreWindowGeometry(geometry)
-                end
-                Busy = false
-            end
-
-            connection = RunService.RenderStepped:Connect(function()
-                if not MainFrame.Parent or not Button.Parent then
-                    finishClose()
-                    return
-                end
-
-                local alpha = math.clamp((os.clock() - startedAt) / duration, 0, 1)
-                local eased = 1 - (1 - alpha) ^ 5
-                local liveButtonCenter = Button.AbsolutePosition + Button.AbsoluteSize / 2
-                local liveButtonLocal = toParentPoint(MainFrame, liveButtonCenter)
-
-                -- A janela acompanha 100% do deslocamento do botão; a distância
-                -- restante até ele diminui suavemente durante o fechamento.
-                local remaining = 1 - eased
-                local x = liveButtonLocal.X + (startPosition.X - initialButtonLocal.X) * remaining
-                local y = liveButtonLocal.Y + (startPosition.Y - initialButtonLocal.Y) * remaining
-
-                MainFrame.Position = UDim2.fromOffset(x, y)
-
-                if alpha >= 1 then
-                    finishClose()
-                end
-            end)
-        end
-    end
-
-    -- Toast empilhado: UIListLayout controla o posicionamento vertical.
-    local ToastHolder = Instance.new("Frame")
-    ToastHolder.Name = "BasaltToastHolder"
-    ToastHolder.AnchorPoint = Vector2.new(1, 0)
-    ToastHolder.Position = UDim2.new(1, -14, 0, 14)
-    ToastHolder.Size = UDim2.new(0, 280, 1, -28)
-    ToastHolder.BackgroundTransparency = 1
-    ToastHolder.BorderSizePixel = 0
-    ToastHolder.ZIndex = 900
-    ToastHolder.Parent = ScreenGui
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.FillDirection = Enum.FillDirection.Vertical
-    Layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-    Layout.VerticalAlignment = Enum.VerticalAlignment.Top
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 8)
-    Layout.Parent = ToastHolder
-
-    local toastOrder = 0
-    local activeToasts = {}
-    function Library:Toast(title, message)
-        if not ToastHolder.Parent then return end
-        for index = #activeToasts, 1, -1 do
-            if not activeToasts[index] or not activeToasts[index].Parent then
-                table.remove(activeToasts, index)
-            end
-        end
-        local incomingToastText = (tostring(title or "") .. " " .. tostring(message or "")):lower():gsub("[^%w]", "")
-        if incomingToastText:find("linelag", 1, true) then
-            for _, existingToast in ipairs(activeToasts) do
-                local existingToastText = existingToast and existingToast:GetAttribute("ToastText") or ""
-                if existingToastText:find("linelag", 1, true) then
-                    return existingToast
-                end
-            end
-        end
-        while #activeToasts >= 4 do
-            local oldest = table.remove(activeToasts, 1)
-            if oldest and oldest.Parent then oldest:Destroy() end
-        end
-        toastOrder += 1
-
-        local card = Instance.new("Frame")
-        card.Name = "Toast"
-        card.Size = UDim2.fromOffset(270, 58)
-        card.BackgroundColor3 = Library.Scheme.MainColor
-        card.BackgroundTransparency = 1
-        card.BorderSizePixel = 0
-        card.LayoutOrder = toastOrder
-        card.ZIndex = 901
-        card.Parent = ToastHolder
-        card:SetAttribute("ToastText", incomingToastText)
-        table.insert(activeToasts, card)
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 8)
-        corner.Parent = card
-
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = Library.Scheme.AccentColor
-        stroke.Transparency = 1
-        stroke.Thickness = 1
-        stroke.Parent = card
-
-        local titleLabel = Instance.new("TextLabel")
-        titleLabel.Position = UDim2.fromOffset(12, 7)
-        titleLabel.Size = UDim2.new(1, -24, 0, 19)
-        titleLabel.BackgroundTransparency = 1
-        titleLabel.Text = tostring(title or "Basalt")
-        titleLabel.TextColor3 = Library.Scheme.FontColor
-        titleLabel.TextSize = 14
-        titleLabel.Font = Enum.Font.GothamBold
-        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.TextTransparency = 1
-        titleLabel.ZIndex = 902
-        titleLabel.Parent = card
-
-        local messageLabel = Instance.new("TextLabel")
-        messageLabel.Position = UDim2.fromOffset(12, 29)
-        messageLabel.Size = UDim2.new(1, -24, 0, 19)
-        messageLabel.BackgroundTransparency = 1
-        messageLabel.Text = tostring(message or "")
-        messageLabel.TextColor3 = Library.Scheme.SecondaryColor
-        messageLabel.TextSize = 12
-        messageLabel.Font = Enum.Font.Gotham
-        messageLabel.TextXAlignment = Enum.TextXAlignment.Left
-        messageLabel.TextTruncate = Enum.TextTruncate.AtEnd
-        messageLabel.TextTransparency = 1
-        messageLabel.ZIndex = 902
-        messageLabel.Parent = card
-
-        local fadeIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        TweenService:Create(card, fadeIn, {BackgroundTransparency = 0.08}):Play()
-        TweenService:Create(stroke, fadeIn, {Transparency = 0.25}):Play()
-        TweenService:Create(titleLabel, fadeIn, {TextTransparency = 0}):Play()
-        TweenService:Create(messageLabel, fadeIn, {TextTransparency = 0}):Play()
-
-        task.delay(3.5, function()
-            if not card.Parent then return end
-            local fadeOut = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-            TweenService:Create(card, fadeOut, {BackgroundTransparency = 1}):Play()
-            TweenService:Create(stroke, fadeOut, {Transparency = 1}):Play()
-            TweenService:Create(titleLabel, fadeOut, {TextTransparency = 1}):Play()
-            TweenService:Create(messageLabel, fadeOut, {TextTransparency = 1}):Play()
-            task.wait(0.22)
-            if card.Parent then card:Destroy() end
-        end)
-    end
-
-    Library.BasaltToastHolder = ToastHolder
-end
-
-Library.CreateWindow = function(self, WindowInfo)
-    local Window = OriginalCreateWindow(self, WindowInfo)
-    InstallBasaltExtras(Window)
-    return Window
-end
-
 return Library
