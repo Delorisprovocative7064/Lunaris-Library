@@ -2127,6 +2127,84 @@ local Overlay = New("Frame", {
 Library.Floats = Floats
 Library.Overlay = Overlay
 
+--// Efeitos animados \\--
+Library.FX = { items = {}, clock = 0 }
+
+function Library.FX.add(object, update, always)
+    Library.FX.items[object] = { update = update, always = always }
+end
+
+function Library.FX.spin(stroke, speed, always)
+    local gradient = New("UIGradient", {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.35, 0.8),
+            NumberSequenceKeypoint.new(0.65, 0.8), NumberSequenceKeypoint.new(1, 0),
+        }),
+        Parent = stroke,
+    })
+    Library.FX.add(gradient, function(t) gradient.Rotation = (t * speed) % 360 end, always)
+end
+
+function Library.FX.slide(object, middle, speed)
+    local function sequence()
+        local color = if typeof(middle) == "function" then middle() else middle
+        return ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+            ColorSequenceKeypoint.new(0.5, color),
+            ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+        })
+    end
+    local gradient = New("UIGradient", { Color = sequence(), Parent = object })
+    Library:AddToRegistry(gradient, { Color = sequence })
+    Library.FX.add(gradient, function(t) gradient.Offset = Vector2.new((t * speed) % 2 - 1, 0) end)
+end
+
+function Library.FX.pop(object, from)
+    if Library.Unloaded or Library.Animations.Enabled == false then return end
+    local scale = object:FindFirstChild("PopScale") or New("UIScale", { Name = "PopScale", Parent = object })
+    scale.Scale = from or 0.6
+    TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+function Library.FX.ripple(button)
+    Library:GiveSignal(button.InputBegan:Connect(function(input)
+        local kind = input.UserInputType
+        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+        if Library.Unloaded or Library.Animations.Enabled == false then return end
+
+        local clip = New("Frame", {
+            BackgroundTransparency = 1, ClipsDescendants = true,
+            Size = UDim2.fromScale(1, 1), ZIndex = button.ZIndex + 1, Parent = button,
+        })
+        local x = (input.Position.X - button.AbsolutePosition.X) / Library.DPIScale
+        local y = (input.Position.Y - button.AbsolutePosition.Y) / Library.DPIScale
+        local circle = New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            BackgroundColor3 = "AccentColor", BackgroundTransparency = 0.55,
+            ZIndex = clip.ZIndex, Parent = clip,
+        })
+        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = circle })
+        local size = button.AbsoluteSize.X / Library.DPIScale * 2.2
+        local tween = TweenService:Create(circle, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {
+            Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
+        })
+        tween.Completed:Once(function() clip:Destroy() end)
+        tween:Play()
+    end))
+end
+
+Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+    if Library.Unloaded or Library.Animations.Enabled == false then return end
+    Library.FX.clock += dt
+    for object, item in Library.FX.items do
+        if not object.Parent then
+            Library.FX.items[object] = nil
+        elseif item.always or Library.Toggled then
+            item.update(Library.FX.clock, dt)
+        end
+    end
+end))
+
 --// Cursor
 local Cursor
 local CursorCross
@@ -7525,6 +7603,7 @@ do
             end
 
             ApplyButtonIcon(Button, Button.Icon)
+            Library.FX.ripple(Base)
 
             return Base, Stroke
         end
@@ -8020,6 +8099,7 @@ do
         function Toggle:SetValue(Value)
             Toggle.Value = Value
             Toggle:Display()
+            Library.FX.pop(Checkbox)
 
             for _, Addon in Toggle.Addons do
                 if Addon.Type == "KeyPicker" and Addon.SyncToggleState then
@@ -8273,7 +8353,7 @@ do
             Motion.create(Label, Library.TweenInfo, {
                 TextTransparency = Toggle.Value and 0 or 0.4,
             }):Play()
-            Motion.create(Ball, Library.TweenInfo, {
+            Motion.create(Ball, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
                 AnchorPoint = Vector2.new(Offset, 0),
                 Position = UDim2.fromScale(Offset, 0),
             }):Play()
@@ -8859,6 +8939,8 @@ do
                 Parent = Fill,
             })
         )
+
+        Library.FX.slide(Fill, Color3.fromRGB(150, 150, 150), 0.9)
 
         function Slider:UpdateColors()
             if Library.Unloaded then
@@ -12904,7 +12986,13 @@ function Library:CreateWindow(WindowInfo)
                 Parent = MainFrame,
             })
         )
-        Library:AddOutline(MainFrame)
+        do
+            local border = Library:AddOutline(MainFrame)
+            border.Color = Library.Scheme.AccentColor
+            border.Thickness = 1.8
+            Library:AddToRegistry(border, { Color = "AccentColor" })
+            Library.FX.spin(border, 70)
+        end
         Library:MakeLine(MainFrame, {
             Position = UDim2.fromOffset(0, 48),
             Size = UDim2.new(1, 0, 0, 1),
@@ -13024,6 +13112,8 @@ function Library:CreateWindow(WindowInfo)
             TextYAlignment = WindowInfo.Subtitle ~= "" and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
             Parent = TitleHolder,
         })
+
+        Library.FX.slide(WindowTitle, function() return Library.Scheme.AccentColor end, 0.6)
 
         RefreshWindowTitleSize = function()
             local IconWidth = 0
@@ -14400,6 +14490,8 @@ Container = New("Frame", {
                     Parent = Button,
                 }); table.insert(Library.SpecificCorners, ButtonCorner)
 
+                Library.FX.ripple(Button)
+
                 local ButtonContent = New("Frame", {
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     AutomaticSize = Enum.AutomaticSize.X,
@@ -14750,7 +14842,13 @@ Container = New("Frame", {
                 New("UIListLayout", {
                     Parent = GroupboxHolder,
                 })
-                Library:AddOutline(GroupboxHolder)
+                local outline = Library:AddOutline(GroupboxHolder)
+                local function light(key)
+                    Library.Registry[outline].Color = key
+                    Motion.create(outline, Library.TweenInfo, { Color = Library.Scheme[key] }):Play()
+                end
+                GroupboxHolder.MouseEnter:Connect(function() light("AccentColor") end)
+                GroupboxHolder.MouseLeave:Connect(function() light("OutlineColor") end)
 
                 GroupboxTop = New("Frame", {
                     AutomaticSize = Enum.AutomaticSize.Y,
@@ -15179,6 +15277,9 @@ Container = New("Frame", {
         end
 
         local function SetButtonActive(Active: boolean)
+            if Active and TabIcon then
+                Library.FX.pop(TabIcon, 0.3)
+            end
             if TabStroke then
                 local StrokeTween = Motion.create(TabStroke, Library.TweenInfo, {
                     Color = Active and Library.Scheme.AccentColor or Library.Scheme.OutlineColor,
@@ -17793,6 +17894,49 @@ local function InstallBasaltExtras(Window)
 
     Button.Active = true
     Button.Selectable = false
+
+    do
+        local function ring(name)
+            local frame = Instance.new("Frame")
+            frame.Name = name
+            frame.AnchorPoint = Vector2.new(0.5, 0.5)
+            frame.Position = UDim2.fromScale(0.5, 0.5)
+            frame.Size = UDim2.fromScale(1.2, 1.2)
+            frame.BackgroundTransparency = 1
+            frame.ZIndex = 799
+            frame.Parent = Button
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = UDim.new(1, 0)
+            corner.Parent = frame
+            local stroke = Instance.new("UIStroke")
+            stroke.Thickness = 2.2
+            stroke.Color = Library.Scheme.AccentColor
+            stroke.Parent = frame
+            Library:AddToRegistry(stroke, { Color = "AccentColor" })
+            return frame, stroke
+        end
+
+        local halo, haloStroke = ring("Halo")
+        local wave, waveStroke = ring("Wave")
+        Library.FX.spin(haloStroke, 240, true)
+
+        local hover, grow = false, 0
+        Library:GiveSignal(Button.MouseEnter:Connect(function() hover = true end))
+        Library:GiveSignal(Button.MouseLeave:Connect(function() hover = false end))
+        Library:GiveSignal(Button.Activated:Connect(function() Library.FX.pop(Button, 0.65) end))
+
+        Library.FX.add(Logo, function(t, dt)
+            grow += ((hover and 0.22 or 0) - grow) * math.min(1, dt * 10)
+            local size = 1 + math.sin(t * 3) * 0.06 + grow
+            Logo.Size = UDim2.fromScale(size, size)
+            Logo.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 2) * 3)
+            Logo.Rotation = math.sin(t * 1.6) * 12
+            halo.Size = UDim2.fromScale(1.2 + grow, 1.2 + grow)
+            local phase = (t * 0.7) % 1
+            wave.Size = UDim2.fromScale(1.2 + phase * 0.8, 1.2 + phase * 0.8)
+            waveStroke.Transparency = 0.2 + phase * 0.8
+        end, true)
+    end
 
     local dragInput, dragStart, startPosition
     local moved = false
