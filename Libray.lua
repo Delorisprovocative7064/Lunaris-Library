@@ -12726,7 +12726,7 @@ function Library:CreateWindow(WindowInfo)
     }
 
     local InitialLeftWidth = math.ceil(WindowInfo.Size.X.Offset * 0.3)
-    local IsCompact = false
+    local IsCompact = WindowInfo.SidebarCompacted
     local LastExpandedWidth = InitialLeftWidth
     local RefreshWindowTitleSize
 
@@ -13358,7 +13358,6 @@ function Library:CreateWindow(WindowInfo)
         })
         local TabsLayout = New("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
-            SortOrder = Enum.SortOrder.LayoutOrder,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
@@ -13372,8 +13371,7 @@ function Library:CreateWindow(WindowInfo)
         })
 
         --// Movable tab sidebar: drag the empty area of the tab strip and release near an edge.
-        local TabsDock = "Left"
-        local SidebarWidth = 180
+        local TabsDock = "Top"
         local TabsDragInput: InputObject? = nil
         local TabsDragStart = Vector2.zero
         local TabsDragMoved = false
@@ -13382,16 +13380,15 @@ function Library:CreateWindow(WindowInfo)
         local function SetTabsDock(Dock: string)
             TabsDock = Dock
             local Vertical = Dock == "Left" or Dock == "Right"
-            local SideWidth = SidebarWidth
+            local SideWidth = 148
             local BarHeight = 44
             TabsLayout.FillDirection = if Vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
             Tabs.ScrollingDirection = if Vertical then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.X
             Tabs.AutomaticCanvasSize = if Vertical then Enum.AutomaticSize.Y else Enum.AutomaticSize.X
-            Tabs.ScrollingEnabled = true
             if Vertical then
                 Tabs.Size = UDim2.new(0, SideWidth, 1, -115)
                 Tabs.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else 0, 0, 49)
-                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                TabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
                 for _, Child in Tabs:GetChildren() do
                     if Child:IsA("TextButton") then
                         Child.Size = UDim2.new(1, -16, 0, 40)
@@ -13473,7 +13470,6 @@ Container = New("Frame", {
     Size = UDim2.new(1, 0, 1, -115),
     Parent = MainFrame,
 })
-        SetTabsDock("Left")
         New("UIPadding", {
             PaddingBottom = UDim.new(0, 0),
             PaddingLeft = UDim.new(0, 6),
@@ -13751,13 +13747,9 @@ Container = New("Frame", {
     end
 
     local function ApplyCompact()
-        if TabsDock == "Left" or TabsDock == "Right" then
-            IsCompact = false
-        else
-            IsCompact = Window:GetSidebarWidth() == WindowInfo.SidebarCompactWidth
-            if WindowInfo.DisableCompactingSnap then
-                IsCompact = Window:GetSidebarWidth() <= WindowInfo.CompactWidthActivation
-            end
+        IsCompact = Window:GetSidebarWidth() == WindowInfo.SidebarCompactWidth
+        if WindowInfo.DisableCompactingSnap then
+            IsCompact = Window:GetSidebarWidth() <= WindowInfo.CompactWidthActivation
         end
 
         WindowTitle.Visible = not IsCompact
@@ -13812,18 +13804,13 @@ Container = New("Frame", {
     end
 
     function Window:GetSidebarWidth()
-        return SidebarWidth
+        return Tabs.Size.X.Offset
     end
 
     function Window:SetSidebarWidth(Width)
-        Width = math.clamp(tonumber(Width) or SidebarWidth, 48, 260)
-        SidebarWidth = Width
-        if Width > WindowInfo.SidebarCompactWidth then
-            LastExpandedWidth = Width
-        end
-        if TabsDock == "Left" or TabsDock == "Right" then
-            SetTabsDock(TabsDock)
-        end
+        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
+        Width = math.max(48, tonumber(Width) or 48)
+        LastExpandedWidth = Width
         return Width
     end
 
@@ -13999,7 +13986,7 @@ Container = New("Frame", {
                 TextSize = Style.Heading,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
-                Visible = (TabsDock == "Left" or TabsDock == "Right") or not IsCompact,
+                Visible = not IsCompact,
                 Parent = ButtonHolder,
             })
 
@@ -17863,6 +17850,7 @@ local function InstallBasaltExtras(Window)
     Button.AutoButtonColor = false
     Button.Image = ""
     Button.ZIndex = 800
+    Button.Visible = true
     Button.Parent = ScreenGui
 
     local Logo = Instance.new("ImageLabel")
@@ -18180,7 +18168,7 @@ local function InstallBasaltExtras(Window)
                     connection = nil
                 end
                 if MainFrame.Parent then
-                    LastWindowSize = MainFrame.Size
+                    LastWindowSize = geometry.Size
                     SetBaseVisibility(false)
                     restoreWindowGeometry(geometry)
                 end
@@ -18205,6 +18193,9 @@ local function InstallBasaltExtras(Window)
                 local y = liveButtonLocal.Y + (startPosition.Y - initialButtonLocal.Y) * remaining
 
                 MainFrame.Position = UDim2.fromOffset(x, y)
+                MainFrame.Size = geometry.Size:Lerp(UDim2.fromOffset(2, 2), eased)
+                MainFrame.Rotation = geometry.Rotation + (8 * eased)
+                MainFrame.BackgroundTransparency = math.clamp(geometry.BackgroundTransparency + eased, 0, 1)
 
                 if alpha >= 1 then
                     finishClose()
