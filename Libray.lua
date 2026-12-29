@@ -13358,6 +13358,7 @@ function Library:CreateWindow(WindowInfo)
         })
         local TabsLayout = New("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
+            SortOrder = Enum.SortOrder.LayoutOrder,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
@@ -13385,6 +13386,7 @@ function Library:CreateWindow(WindowInfo)
             TabsLayout.FillDirection = if Vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
             Tabs.ScrollingDirection = if Vertical then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.X
             Tabs.AutomaticCanvasSize = if Vertical then Enum.AutomaticSize.Y else Enum.AutomaticSize.X
+            Tabs.ScrollingEnabled = true
             if Vertical then
                 Tabs.Size = UDim2.new(0, SideWidth, 1, -115)
                 Tabs.Position = UDim2.new(if Dock == "Right" then 1 else 0, if Dock == "Right" then -SideWidth else 0, 0, 49)
@@ -13991,7 +13993,7 @@ Container = New("Frame", {
                 TextSize = Style.Heading,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
-                Visible = not IsCompact,
+                Visible = (TabsDock == "Left" or TabsDock == "Right") or not IsCompact,
                 Parent = ButtonHolder,
             })
 
