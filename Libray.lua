@@ -13346,13 +13346,15 @@ function Library:CreateWindow(WindowInfo)
         })
 
         --// Tabs (sidebar fixa na esquerda) \\--
+        print("[Basalt] sidebar v2")
         Tabs = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
-            ScrollBarImageTransparency = 1,
-            ScrollBarThickness = 0,
+            ScrollBarImageColor3 = "OutlineColor",
+            ScrollBarImageTransparency = 0,
+            ScrollBarThickness = 2,
             ScrollingDirection = Enum.ScrollingDirection.Y,
             Size = UDim2.new(0, SidebarWidth, 1, -70),
             Parent = MainFrame,
@@ -13909,8 +13911,9 @@ Container = New("Frame", {
                 TabIcon = Library:CreateIcon(Icon, {
                     ImageColor3 = Icon.Custom and "WhiteColor" or "AccentColor",
                     ImageTransparency = 0.5,
-                    Size = UDim2.fromScale(1, 1),
-                    SizeConstraint = IsCompact and Enum.SizeConstraint.RelativeXY or Enum.SizeConstraint.RelativeYY,
+                    AnchorPoint = Vector2.new(IsCompact and 0.5 or 0, 0.5),
+                    Position = UDim2.fromScale(IsCompact and 0.5 or 0, 0.5),
+                    Size = UDim2.fromOffset(20, 20),
                     Parent = ButtonHolder,
                 })
             end
@@ -15569,8 +15572,9 @@ Container = New("Frame", {
                 TabIcon = Library:CreateIcon(Icon, {
                     ImageColor3 = Icon.Custom and "WhiteColor" or "AccentColor",
                     ImageTransparency = 0.5,
-                    Size = UDim2.fromScale(1, 1),
-                    SizeConstraint = IsCompact and Enum.SizeConstraint.RelativeXY or Enum.SizeConstraint.RelativeYY,
+                    AnchorPoint = Vector2.new(IsCompact and 0.5 or 0, 0.5),
+                    Position = UDim2.fromScale(IsCompact and 0.5 or 0, 0.5),
+                    Size = UDim2.fromOffset(20, 20),
                     Parent = ButtonHolder,
                 })
             end
@@ -15962,8 +15966,9 @@ Container = New("Frame", {
                 TabIcon = Library:CreateIcon(Icon, {
                     ImageColor3 = Icon.Custom and "WhiteColor" or "AccentColor",
                     ImageTransparency = 0.5,
-                    Size = UDim2.fromScale(1, 1),
-                    SizeConstraint = IsCompact and Enum.SizeConstraint.RelativeXY or Enum.SizeConstraint.RelativeYY,
+                    AnchorPoint = Vector2.new(IsCompact and 0.5 or 0, 0.5),
+                    Position = UDim2.fromScale(IsCompact and 0.5 or 0, 0.5),
+                    Size = UDim2.fromOffset(20, 20),
                     Parent = ButtonHolder,
                 })
             end
