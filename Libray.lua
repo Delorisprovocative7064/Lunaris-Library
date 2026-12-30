@@ -19458,4 +19458,446 @@ Library.CreateWindow = function(self, WindowInfo)
     return Window
 end
 
+-- ============================================================
+-- GUARDA-ROUPA DO MASCOTE
+-- Cole este bloco no seu arquivo, logo ACIMA da ultima linha "return Library"
+function Library._InstallWardrobe()
+    local ScreenGui, Button, Body = Library.ScreenGui, Library.FloatingButton, Library.FloatingIcon
+    if not ScreenGui or not Button or not Body then return end
+    local HttpService = game:GetService("HttpService")
+    local WHITE, BLACK = Color3.fromRGB(240, 244, 255), Color3.fromRGB(20, 20, 28)
+    local RED, GOLD = Color3.fromRGB(215, 40, 55), Color3.fromRGB(255, 205, 60)
+    local PINK = Color3.fromRGB(255, 95, 150)
+    local rgb = Color3.fromRGB
+
+    -- ---------- estilo salvo ----------
+    local DEFAULT = { cor = "Azul", roupa = "Nenhuma", oculos = "Nenhum", chapeu = "Auto",
+        extra = "Nenhum", tamanho = "Normal", lua = "Sim" }
+    local style = table.clone(DEFAULT)
+    pcall(function()
+        for key, value in HttpService:JSONDecode(readfile("BasaltRoupa.json")) do
+            style[key] = value
+        end
+    end)
+    if style.falas then Library.Falas = style.falas == "Sim" end
+    local function save()
+        pcall(function() writefile("BasaltRoupa.json", HttpService:JSONEncode(style)) end)
+    end
+
+    -- ---------- ferramentas de desenho ----------
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do
+            object[key] = value
+        end
+        object.Parent = parent
+        return object
+    end
+    local function round(object, radius)
+        make("UICorner", { CornerRadius = radius or UDim.new(1, 0) }, object)
+        return object
+    end
+    local function layer(parent, z)
+        return make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z }, parent)
+    end
+    local function box(parent, x, y, w, h, color, z, radius, angle)
+        local frame = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, BorderSizePixel = 0,
+            ZIndex = z, Rotation = angle or 0,
+        }, parent)
+        if radius then round(frame, UDim.new(radius, 0)) end
+        return frame
+    end
+    local function text(parent, value, x, y, size, color, z)
+        return make("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Text = value,
+            TextSize = size, TextColor3 = color, Font = Enum.Font.GothamBold, ZIndex = z,
+        }, parent)
+    end
+    -- faixa que acompanha a curva do corpo (usada nas roupas)
+    local function band(parent, top, bottom, color, z)
+        for y = top, bottom - 1 do
+            local half = math.floor(math.sqrt(math.max(0, 784 - (y + 0.5 - 28) ^ 2)) + 0.5)
+            make("Frame", {
+                Position = UDim2.fromOffset(28 - half, y), Size = UDim2.fromOffset(half * 2, 2),
+                BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z or 802,
+            }, parent)
+        end
+    end
+
+    -- ---------- roupas (abaixo do rosto, y >= 45) ----------
+    local CLOTHES = {
+        { "Nenhuma" },
+        { "Camiseta", function(p)
+            band(p, 45, 56, rgb(40, 180, 130))
+            box(p, 28, 45, 14, 4, rgb(25, 120, 90), 803, 1)
+        end },
+        { "Terno", function(p)
+            band(p, 45, 56, BLACK)
+            box(p, 28, 45, 10, 10, WHITE, 803, 0, 45)
+            box(p, 28, 50, 4, 10, RED, 804, 0.3)
+        end },
+        { "Moletom", function(p)
+            band(p, 45, 56, rgb(110, 115, 130))
+            box(p, 24, 49, 2, 8, WHITE, 803, 1)
+            box(p, 32, 49, 2, 8, WHITE, 803, 1)
+        end },
+        { "Brasil", function(p)
+            band(p, 45, 56, rgb(250, 215, 30))
+            box(p, 28, 45, 14, 4, rgb(20, 140, 60), 803, 1)
+            text(p, "10", 28, 51, 9, rgb(20, 90, 50), 804)
+        end },
+        { "Pijama", function(p)
+            band(p, 45, 56, rgb(150, 190, 255))
+            for x = 16, 40, 8 do box(p, x, 49, 3, 8, WHITE, 803) end
+        end },
+        { "Noel", function(p)
+            band(p, 45, 56, RED)
+            box(p, 28, 45, 30, 4, WHITE, 803, 1)
+            box(p, 28, 51, 36, 4, BLACK, 803)
+            box(p, 28, 51, 7, 6, GOLD, 804, 0.2)
+        end },
+        { "Ninja", function(p)
+            band(p, 32, 56, BLACK)
+            band(p, 8, 16, BLACK)
+            box(p, 28, 12, 10, 5, rgb(170, 175, 190), 804, 0.2)
+        end },
+        { "Heroi", function(p, cape)
+            band(p, 45, 56, rgb(40, 70, 190))
+            text(p, "★", 28, 50, 13, GOLD, 804)
+            box(cape, 16, 46, 24, 34, RED, 800, 0.2, 18)
+            box(cape, 40, 46, 24, 34, RED, 800, 0.2, -18)
+        end },
+    }
+
+    -- ---------- oculos (olhos em x=19 e x=37, y=24) ----------
+    local function frames(p, radius, color)
+        for _, x in { 19, 37 } do
+            local lens = box(p, x, 24, 15, 15, color, 808, radius)
+            lens.BackgroundTransparency = 1
+            make("UIStroke", { Thickness = 2, Color = color }, lens)
+        end
+        box(p, 28, 23, 4, 2, color, 808)
+    end
+    local GLASSES = {
+        { "Nenhum" },
+        { "Redondo", function(p) frames(p, 1, GOLD) end },
+        { "Nerd", function(p) frames(p, 0.2, BLACK) end },
+        { "Escuro", function(p)
+            for _, x in { 19, 37 } do
+                box(p, x, 24, 17, 13, BLACK, 808, 0.35)
+                box(p, x - 3, 21, 6, 2, WHITE, 809, 1, -25)
+            end
+            box(p, 28, 21, 6, 3, BLACK, 808)
+        end },
+        { "Coracao", function(p)
+            text(p, "♥", 19, 24, 27, PINK, 808).TextTransparency = 0.3
+            text(p, "♥", 37, 24, 27, PINK, 808).TextTransparency = 0.3
+            box(p, 28, 22, 5, 2, PINK, 809)
+        end },
+        { "3D", function(p)
+            box(p, 19, 24, 16, 12, RED, 808, 0.2).BackgroundTransparency = 0.4
+            box(p, 37, 24, 16, 12, rgb(40, 150, 255), 808, 0.2).BackgroundTransparency = 0.4
+            box(p, 28, 22, 4, 2, WHITE, 809)
+        end },
+    }
+
+    -- ---------- chapeus ("Auto" mantem o seu sistema de nivel/noite) ----------
+    local autoHat = layer(Body, 810)
+    local gorro
+    for _, child in Body:GetChildren() do
+        if child ~= autoHat and child.ZIndex == 810 then
+            if child:IsA("Frame") then gorro = child end
+            child.Parent = autoHat
+        end
+    end
+    local HATS = {
+        { "Auto" }, { "Nenhum" },
+        { "Gorro", function(p)
+            if gorro then
+                local copy = gorro:Clone()
+                copy.Visible = true
+                copy.Parent = p
+            end
+        end },
+        { "Bone", function(p)
+            box(p, 28, 5, 34, 18, RED, 811, 0.6)
+            box(p, 45, 11, 24, 6, rgb(160, 25, 40), 812, 1)
+            box(p, 28, -4, 6, 4, WHITE, 812, 1)
+        end },
+        { "Cartola", function(p)
+            box(p, 28, -10, 28, 28, BLACK, 811, 0.1)
+            box(p, 28, 0, 28, 5, RED, 812)
+            box(p, 28, 5, 44, 6, BLACK, 813, 1)
+        end },
+        { "Coroa", function(p)
+            for _, x in { 17, 28, 39 } do box(p, x, -2, 10, 10, GOLD, 811, 0, 45) end
+            box(p, 28, 4, 34, 10, GOLD, 812, 0.2)
+            box(p, 28, 4, 6, 6, RED, 813, 1)
+        end },
+        { "Palha", function(p)
+            box(p, 28, -1, 30, 18, rgb(225, 185, 100), 811, 0.5)
+            box(p, 28, 3, 31, 4, rgb(140, 70, 40), 812)
+            box(p, 28, 7, 60, 7, rgb(235, 200, 115), 813, 1)
+        end },
+        { "Laco", function(p)
+            box(p, 34, 3, 15, 11, PINK, 811, 0.4, 25)
+            box(p, 50, 8, 15, 11, PINK, 811, 0.4, 25)
+            box(p, 42, 5, 8, 8, rgb(220, 50, 110), 812, 1)
+        end },
+        { "Fone", function(p)
+            box(p, 28, 0, 40, 5, BLACK, 811, 1)
+            box(p, 8, 7, 5, 16, BLACK, 811, 1, 35)
+            box(p, 48, 7, 5, 16, BLACK, 811, 1, -35)
+            box(p, 2, 24, 10, 20, rgb(60, 200, 255), 812, 0.5)
+            box(p, 54, 24, 10, 20, rgb(60, 200, 255), 812, 0.5)
+        end },
+    }
+
+    -- ---------- acessorios ----------
+    local EXTRAS = {
+        { "Nenhum" },
+        { "Bigode", function(p)
+            box(p, 23, 34, 12, 5, rgb(60, 35, 20), 805, 1, -15)
+            box(p, 33, 34, 12, 5, rgb(60, 35, 20), 805, 1, 15)
+        end },
+        { "Gravata", function(p)
+            box(p, 22, 48, 11, 8, RED, 806, 0.25, 12)
+            box(p, 34, 48, 11, 8, RED, 806, 0.25, -12)
+            box(p, 28, 48, 6, 6, rgb(150, 20, 35), 807, 1)
+        end },
+        { "Cachecol", function(p)
+            band(p, 44, 49, rgb(230, 90, 40), 805)
+            box(p, 40, 53, 9, 16, rgb(230, 90, 40), 806, 0.3, -10)
+        end },
+        { "Flor", function(p)
+            for i = 0, 4 do
+                local a = i * math.pi * 2 / 5
+                box(p, 47 + math.cos(a) * 5, 11 + math.sin(a) * 5, 8, 8, PINK, 815, 1)
+            end
+            box(p, 47, 11, 6, 6, GOLD, 816, 1)
+        end },
+    }
+
+    -- ---------- cores (tons medios para o rosto branco aparecer) ----------
+    local COLORS = {
+        { "Azul", rgb(32, 55, 128) }, { "Roxo", rgb(105, 55, 180) }, { "Rosa", rgb(215, 70, 145) },
+        { "Vermelho", rgb(185, 40, 50) }, { "Laranja", rgb(220, 110, 30) }, { "Verde", rgb(30, 135, 80) },
+        { "Ciano", rgb(20, 135, 170) }, { "Preto", rgb(40, 40, 52) }, { "Arco-iris" },
+    }
+    local SIZES = { { "Mini", 0.75 }, { "Normal", 1 }, { "Grande", 1.3 }, { "Gigante", 1.65 } }
+    local YESNO = { { "Sim" }, { "Nao" } }
+
+    -- ---------- aplicar ----------
+    local moon
+    for _, child in Button:GetChildren() do
+        if child:IsA("Frame") and child.Size.X.Offset == 9 then moon = child end
+    end
+    local scale = make("UIScale", {}, Button)
+    local worn, cape = {}, nil
+
+    local function find(list, name)
+        for _, item in list do
+            if item[1] == name then return item end
+        end
+        return list[1]
+    end
+
+    local function apply()
+        for _, item in worn do item:Destroy() end
+        worn = {}
+        cape = layer(Button, 800)
+        cape.AnchorPoint = Vector2.new(0.5, 0.5)
+        table.insert(worn, cape)
+        for _, slot in { { CLOTHES, style.roupa }, { GLASSES, style.oculos },
+            { HATS, style.chapeu }, { EXTRAS, style.extra } } do
+            local item = find(slot[1], slot[2])
+            if item[2] then
+                -- o ZIndex do grupo define quem fica por cima
+                local z = if slot[1] == CLOTHES then 802 elseif slot[1] == GLASSES then 808
+                    elseif slot[1] == EXTRAS then 809 else 815
+                local holder = layer(Body, z)
+                table.insert(worn, holder)
+                item[2](holder, cape)
+            end
+        end
+        autoHat.Visible = style.chapeu == "Auto"
+        scale.Scale = find(SIZES, style.tamanho)[2]
+        if moon then moon.Visible = style.lua == "Sim" end
+    end
+
+    -- ---------- janela de configuracoes ----------
+    local panel = make("Frame", {
+        Name = "MascotSettings", Size = UDim2.fromOffset(250, 340), Visible = false, Active = true,
+        BackgroundColor3 = rgb(22, 24, 36), BorderSizePixel = 0, ZIndex = 880,
+    }, ScreenGui)
+    round(panel, UDim.new(0, 12))
+    make("UIStroke", { Thickness = 2, Color = rgb(122, 163, 255) }, panel)
+
+    local header = make("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Text = "  ⚙️ Meu mascote",
+        TextColor3 = WHITE, TextSize = 15, Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 881,
+    }, panel)
+    Library:MakeDraggable(panel, header, true)
+
+    local function button(parent, label, z)
+        local object = make("TextButton", {
+            Text = label, TextColor3 = WHITE, TextSize = 12, Font = Enum.Font.GothamBold,
+            BackgroundColor3 = rgb(40, 44, 64), BorderSizePixel = 0, ZIndex = z or 883,
+        }, parent)
+        round(object, UDim.new(0, 7))
+        return object
+    end
+
+    local close = button(panel, "X", 884)
+    close.Position, close.Size = UDim2.new(1, -32, 0, 6), UDim2.fromOffset(24, 24)
+
+    local scroll = make("ScrollingFrame", {
+        Position = UDim2.fromOffset(8, 38), Size = UDim2.new(1, -12, 1, -46), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 881,
+    }, panel)
+    make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+
+    local options, order = {}, 0
+    local function refresh()
+        for _, option in options do
+            local current = style[option.key]
+            if option.key == "falas" then current = Library.Falas and "Sim" or "Nao" end
+            option.button.BackgroundColor3 = current == option.name and rgb(75, 110, 220) or rgb(40, 44, 64)
+        end
+    end
+    local function choose(key, name)
+        style[key] = name
+        if key == "falas" then Library.Falas = name == "Sim" end
+        apply()
+        refresh()
+        save()
+    end
+    local function section(title, key, list)
+        order += 1
+        make("TextLabel", {
+            Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = title, LayoutOrder = order,
+            TextColor3 = rgb(160, 175, 215), TextSize = 13, Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 882,
+        }, scroll)
+        order += 1
+        local grid = make("Frame", {
+            Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 882,
+        }, scroll)
+        make("UIGridLayout", {
+            CellSize = UDim2.fromOffset(72, 26), CellPadding = UDim2.fromOffset(5, 5),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+        }, grid)
+        for index, item in list do
+            local name = item[1]
+            local object = button(grid, name)
+            object.LayoutOrder = index
+            if key == "cor" and item[2] then
+                make("UIStroke", { Thickness = 2, Color = item[2]:Lerp(Color3.new(1, 1, 1), 0.25),
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
+            end
+            table.insert(options, { button = object, key = key, name = name })
+            Library:GiveSignal(object.Activated:Connect(function() choose(key, name) end))
+        end
+    end
+
+    section("Cor", "cor", COLORS)
+    section("Roupa", "roupa", CLOTHES)
+    section("Oculos", "oculos", GLASSES)
+    section("Chapeu", "chapeu", HATS)
+    section("Acessorio", "extra", EXTRAS)
+    section("Tamanho", "tamanho", SIZES)
+    section("Luazinha", "lua", YESNO)
+    section("Falas", "falas", YESNO)
+
+    order += 1
+    local random = button(scroll, "🎲 Visual aleatorio")
+    random.Size, random.LayoutOrder = UDim2.new(1, -6, 0, 30), order
+    order += 1
+    local reset = button(scroll, "↺ Voltar ao original")
+    reset.Size, reset.LayoutOrder = UDim2.new(1, -6, 0, 30), order
+
+    Library:GiveSignal(random.Activated:Connect(function()
+        for key, list in { cor = COLORS, roupa = CLOTHES, oculos = GLASSES, chapeu = HATS, extra = EXTRAS } do
+            style[key] = list[math.random(1, #list)][1]
+        end
+        apply(); refresh(); save()
+    end))
+    Library:GiveSignal(reset.Activated:Connect(function()
+        for key, value in DEFAULT do style[key] = value end
+        apply(); refresh(); save()
+    end))
+    Library:GiveSignal(close.Activated:Connect(function() panel.Visible = false end))
+
+    -- ---------- engrenagem no menu de segurar ----------
+    local food
+    for _, child in ScreenGui:GetChildren() do
+        if child:IsA("TextButton") and child.Text == "🍪" then food = child end
+    end
+    local gear = button(ScreenGui, "⚙️", 870)
+    gear.AnchorPoint, gear.Size = Vector2.new(0.5, 0.5), UDim2.fromOffset(36, 36)
+    gear.TextSize, gear.Visible = 21, false
+    gear:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+
+    local function center()
+        return Button.AbsolutePosition - ScreenGui.AbsolutePosition + Button.AbsoluteSize / 2
+    end
+
+    Library:GiveSignal(gear.Activated:Connect(function()
+        local screen, at = ScreenGui.AbsoluteSize, center()
+        local height = math.min(340, screen.Y - 20)
+        local x = if at.X > screen.X / 2 then at.X - 310 else at.X + 60
+        panel.Size = UDim2.fromOffset(250, height)
+        panel.Position = UDim2.fromOffset(math.clamp(x, 6, math.max(6, screen.X - 256)),
+            math.clamp(at.Y - height / 2, 6, math.max(6, screen.Y - height - 6)))
+        panel.Visible = not panel.Visible
+        refresh()
+    end))
+
+    -- ---------- atualizacao ----------
+    local gradient = Body:FindFirstChildOfClass("UIGradient")
+    local stroke = Body:FindFirstChildOfClass("UIStroke")
+    local angry
+    for _, child in Body:GetChildren() do
+        if child:IsA("TextLabel") and child.Text == "💢" then angry = child end
+    end
+    local painted = false
+
+    Library:GiveSignal(RunService.RenderStepped:Connect(function()
+        if Library.Unloaded or not Button.Parent then return end
+
+        gear.Visible = food ~= nil and food.Visible
+        local at = center()
+        gear.Position = UDim2.fromOffset(at.X, if at.Y > 100 then at.Y - 66 else at.Y + 62)
+
+        if cape and cape.Parent then
+            cape.Position, cape.Size, cape.Rotation = Body.Position, Body.Size, Body.Rotation
+        end
+
+        -- cor escolhida (quando esta brava continua ficando vermelha)
+        local color = find(COLORS, style.cor)[2]
+        if style.cor == "Arco-iris" then color = Color3.fromHSV((os.clock() * 0.12) % 1, 0.75, 0.75) end
+        if angry and angry.Visible then color = rgb(190, 40, 45) end
+        if style.cor ~= "Azul" or painted then
+            gradient.Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.6))
+            stroke.Color = color:Lerp(Color3.new(1, 1, 1), 0.45)
+            painted = style.cor ~= "Azul"
+        end
+    end))
+
+    apply()
+    refresh()
+end
+
+local CreateWindowWithMascot = Library.CreateWindow
+Library.CreateWindow = function(self, WindowInfo)
+    local Window = CreateWindowWithMascot(self, WindowInfo)
+    Library._InstallWardrobe()
+    return Window
+end
 return Library
