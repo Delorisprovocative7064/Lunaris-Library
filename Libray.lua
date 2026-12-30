@@ -18674,7 +18674,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         stopGoing = function() errand = nil end,
     })
 
-    Library._InstallVisual(MainFrame)
+    Library._InstallVisual(MainFrame, ScreenGui)
 
     -- animacao de entrada quando o hub ja abre sozinho
     if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false then
@@ -19041,7 +19041,7 @@ end
 
 -- ============================================================
 -- VISUAL: vidro liquido ajustavel e abas que da pra reordenar
-function Library._InstallVisual(MainFrame: GuiObject)
+function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
     local function make(class, props, parent)
         local object = Instance.new(class)
         for key, value in props do
@@ -19166,6 +19166,76 @@ function Library._InstallVisual(MainFrame: GuiObject)
     end
 
     local hold = nil
+    local landing = false
+
+    local function animate(object, time, style, goal)
+        local tween = TweenService:Create(object, TweenInfo.new(time, style, Enum.EasingDirection.Out), goal)
+        tween:Play()
+        return tween
+    end
+
+    local function toScreen(x: number, y: number)
+        return UDim2.fromOffset(x - ScreenGui.AbsolutePosition.X, y - ScreenGui.AbsolutePosition.Y)
+    end
+
+    -- a aba "sai" da barra: vira uma copia que flutua; o lugar dela fica como um buraco
+    local function lift(current)
+        local button = current.button
+        local size = button.AbsoluteSize
+        current.ratio = math.max(size.Y / 40, 0.1)
+
+        local copy = button:Clone()
+        copy.AnchorPoint = Vector2.new(0.5, 0.5)
+        copy.Size = UDim2.fromOffset(size.X / current.ratio, size.Y / current.ratio)
+        copy.Position = toScreen(button.AbsolutePosition.X + size.X / 2, button.AbsolutePosition.Y + size.Y / 2)
+        copy.BackgroundColor3 = Library.Scheme.SelectedColor
+        copy.BackgroundTransparency = 0.05
+        copy.ZIndex = 900
+        copy.Parent = ScreenGui
+        current.copy = copy
+        current.scale = make("UIScale", { Scale = current.ratio }, copy)
+        make("UIStroke", { Thickness = 2, Color = Library.Scheme.AccentColor }, copy)
+
+        current.hidden = {}
+        for _, child in button:GetChildren() do
+            if child:IsA("GuiObject") and child.Visible then
+                table.insert(current.hidden, child)
+                child.Visible = false
+            end
+        end
+
+        -- pulinho para cima
+        animate(current.scale, 0.3, Enum.EasingStyle.Back, { Scale = current.ratio * 1.15 })
+        animate(copy, 0.25, Enum.EasingStyle.Back, {
+            Position = toScreen(button.AbsolutePosition.X + size.X / 2 + 14, button.AbsolutePosition.Y + size.Y / 2 - 18),
+            Rotation = -5,
+        })
+    end
+
+    -- a aba "entra" no lugar novo
+    local function land(current)
+        local button, copy = current.button, current.copy
+        local size = button.AbsoluteSize
+        landing = true
+        animate(current.scale, 0.32, Enum.EasingStyle.Back, { Scale = current.ratio })
+        local flight = animate(copy, 0.32, Enum.EasingStyle.Back, {
+            Position = toScreen(button.AbsolutePosition.X + size.X / 2, button.AbsolutePosition.Y + size.Y / 2),
+            Rotation = 0,
+        })
+        flight.Completed:Once(function()
+            landing = false
+            for _, child in current.hidden do child.Visible = true end
+            copy:Destroy()
+            -- quique e brilho ao encaixar
+            local bounce = make("UIScale", { Scale = 0.85 }, button)
+            local stroke = make("UIStroke", { Thickness = 4, Color = Library.Scheme.AccentColor }, button)
+            animate(stroke, 0.45, Enum.EasingStyle.Quad, { Transparency = 1, Thickness = 0 })
+            animate(bounce, 0.35, Enum.EasingStyle.Back, { Scale = 1 }).Completed:Once(function()
+                bounce:Destroy()
+                stroke:Destroy()
+            end)
+        end)
+    end
 
     local function watchTab(button)
         if not button:IsA("TextButton") then return end
@@ -19174,15 +19244,14 @@ function Library._InstallVisual(MainFrame: GuiObject)
             button.LayoutOrder = index or (100 + button.LayoutOrder)
         end)
         Library:GiveSignal(button.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
+            if not isPointer(input) or landing then return end
             local current = { button = button, input = input, start = input.Position, dragging = false }
             hold = current
             task.delay(0.35, function()
                 if hold ~= current or Library.Unloaded then return end
                 current.dragging = true
                 sidebar.ScrollingEnabled = false
-                current.scale = make("UIScale", { Scale = 1.08 }, button)
-                current.stroke = make("UIStroke", { Thickness = 2, Color = Library.Scheme.AccentColor }, button)
+                lift(current)
             end)
         end))
     end
@@ -19194,10 +19263,18 @@ function Library._InstallVisual(MainFrame: GuiObject)
                 target += 1
             end
         end
+        local old = table.clone(list)
         table.remove(list, table.find(list, hold.button))
         table.insert(list, target, hold.button)
         for index, child in list do
             child.LayoutOrder = index
+            local before = table.find(old, child)
+            local label = child ~= hold.button and before ~= index and child:FindFirstChildWhichIsA("TextLabel", true)
+            if label then -- as outras abas deslizam abrindo espaco
+                local holder = label.Parent
+                holder.Position = UDim2.fromOffset(0, (before - index) * (child.AbsoluteSize.Y / hold.ratio + 2))
+                animate(holder, 0.22, Enum.EasingStyle.Quad, { Position = UDim2.fromOffset(0, 0) })
+            end
         end
     end
 
@@ -19206,8 +19283,7 @@ function Library._InstallVisual(MainFrame: GuiObject)
         hold, sliding = nil, false
         if not current or not current.dragging then return end
         sidebar.ScrollingEnabled = true
-        current.scale:Destroy()
-        current.stroke:Destroy()
+        land(current)
         local names = {}
         for index, child in ordered() do
             if child:IsA("TextButton") then
@@ -19224,6 +19300,8 @@ function Library._InstallVisual(MainFrame: GuiObject)
             slide(input)
         elseif hold then
             if hold.dragging then
+                animate(hold.copy, 0.08, Enum.EasingStyle.Quad,
+                    { Position = toScreen(input.Position.X + 14, input.Position.Y - 14) })
                 moveTab(input.Position.Y)
             elseif (input.Position - hold.start).Magnitude > 10 then
                 hold = nil -- era so uma rolagem
