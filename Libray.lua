@@ -18371,20 +18371,48 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         Library:GiveSignal(connection)
     end
 
+    -- diagnostico: maior travada nos 30 frames depois de abrir/fechar (console F9)
+    local measuring = false
+    local function measure(opening: boolean)
+        if measuring then return end
+        measuring = true
+        local frames, worst = 0, 0
+        local connection
+        connection = RunService.RenderStepped:Connect(function(dt)
+            frames += 1
+            worst = math.max(worst, dt)
+            if frames >= 30 then
+                connection:Disconnect()
+                measuring = false
+                print(string.format("[Mascote v3] %s: maior travada %d ms (animacao %s)",
+                    opening and "abrir" or "fechar", math.floor(worst * 1000),
+                    Library.AnimacaoAbrir and "ligada" or "desligada"))
+            end
+        end)
+        Library:GiveSignal(connection)
+    end
+
     Library.Toggle = function(self, value)
         local opening = if typeof(value) == "boolean" then value else not Library.Toggled
         if busy then return end
         if opening == Library.Toggled and MainFrame.Visible == opening then return end
 
-        if Library.Animations.Enabled == false or Library.ActiveLoading or not MainFrame.Parent then
+        if Library.ActiveLoading or not MainFrame.Parent then
             return BaseToggle(self, value)
         end
 
-        warp(opening)
+        measure(opening)
+        if Library.AnimacaoAbrir and Library.Animations.Enabled ~= false then
+            warp(opening)
+        else
+            baseVisibility(opening) -- instantaneo: nenhum efeito na tela
+            feel(opening and "happy" or "surprised", 1)
+            pop(opening and 7 or -5)
+        end
     end
 
     -- animacao de entrada quando o hub ja abre sozinho
-    if Library.Toggled and Library.Animations.Enabled ~= false then
+    if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false then
         task.defer(function()
             if Library.Toggled and not busy and MainFrame.Parent then
                 baseVisibility(false)
