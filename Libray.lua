@@ -17857,6 +17857,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     local colorMood, colorTime = "", 0
 
     local function burst(at: Vector2, text: string, color: Color3, count: number, reach: number?)
+        if Library.MascoteEscondido then return end
         for _ = 1, count do
             local particle = glyph(ScreenGui, text, at.X, at.Y, rng:NextInteger(11, 19), color, 850)
             local angle = rng:NextNumber(0, math.pi * 2)
@@ -18650,7 +18651,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
 
         measure(opening)
-        if Library.AnimacaoAbrir and Library.Animations.Enabled ~= false then
+        if Library.AnimacaoAbrir and Library.Animations.Enabled ~= false and not Library.MascoteEscondido then
             warp(opening)
         else
             baseVisibility(opening) -- instantaneo: nenhum efeito na tela
@@ -18677,7 +18678,8 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     Library._InstallVisual(MainFrame, ScreenGui)
 
     -- animacao de entrada quando o hub ja abre sozinho
-    if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false then
+    if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false
+        and not Library.MascoteEscondido then
         task.defer(function()
             if Library.Toggled and not busy and MainFrame.Parent then
                 baseVisibility(false)
@@ -18715,7 +18717,7 @@ function Library._InstallExtras(api)
     make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
-        if not Library.Falas then return end -- falas desligadas
+        if not Library.Falas or Library.MascoteEscondido then return end -- falas desligadas
         bubble.Text, bubble.Visible = text, true
         bubbleTime = duration or 2.2
         api.pop(2)
@@ -18929,6 +18931,11 @@ function Library._InstallExtras(api)
         bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 56))
 
         menuTime -= dt
+        if Library.MascoteEscondido then -- guarda tudo
+            menuTime, ballPosition, starPosition = 0, nil, nil
+            cookie.Visible, star.Visible, bubble.Visible = false, false, false
+            api.stopGoing()
+        end
         local open = menuTime > 0
         foodButton.Visible, ballButton.Visible, gearButton.Visible = open, open, open
         if open then bubble.Visible = false end
@@ -18973,7 +18980,7 @@ function Library._InstallExtras(api)
 
         -- estrela cadente
         nextStar -= dt
-        if nextStar <= 0 and not starPosition and not ballPosition then
+        if nextStar <= 0 and not starPosition and not ballPosition and not Library.MascoteEscondido then
             nextStar = rng:NextNumber(60, 120)
             starPosition = Vector2.new(-20, rng:NextNumber(60, screen.Y * 0.45))
             starVelocity = Vector2.new(190, 45)
@@ -19479,7 +19486,7 @@ function Library._InstallWardrobe()
 
     -- ---------- estilo salvo ----------
     local DEFAULT = { cor = "Azul", roupa = "Nenhuma", oculos = "Nenhum", chapeu = "Auto",
-        extra = "Nenhum", tamanho = "Normal", lua = "Sim" }
+        extra = "Nenhum", tamanho = "Normal", lua = "Sim", mascote = "Sim" }
     local style = table.clone(DEFAULT)
     pcall(function()
         for key, value in HttpService:JSONDecode(readfile("BasaltRoupa.json")) do
@@ -19829,6 +19836,53 @@ function Library._InstallWardrobe()
     local reset = button(scroll, "↺ Voltar ao original")
     reset.Size, reset.LayoutOrder = UDim2.new(1, -6, 0, 30), order
 
+    -- ---------- tirar / trazer o mascote ----------
+    order += 1
+    local remove = button(scroll, "🚫 Tirar mascote")
+    remove.Size, remove.LayoutOrder = UDim2.new(1, -6, 0, 30), order
+    remove.BackgroundColor3 = rgb(140, 40, 55)
+
+    local restore = button(ScreenGui, "🌙", 870)
+    restore.Position, restore.Size = UDim2.new(1, -52, 1, -52), UDim2.fromOffset(40, 40)
+    restore.TextSize = 22
+    Library:MakeDraggable(restore, restore, true)
+
+    local function setMascot(shown)
+        style.mascote = if shown then "Sim" else "Nao"
+        Library.MascoteEscondido = not shown
+        Button.Visible = shown
+        restore.Visible = not shown
+        if not shown then panel.Visible = false end
+    end
+    setMascot(style.mascote ~= "Nao")
+
+    -- toque: abre/fecha o hub. Segurar 0,6s: o mascote volta
+    local holding, startedAt, used = nil, nil, false
+    Library:GiveSignal(restore.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.Touch
+            and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+        holding, startedAt, used = input, restore.AbsolutePosition, false
+        task.delay(0.6, function()
+            if holding == input and (restore.AbsolutePosition - startedAt).Magnitude < 10 then
+                used = true
+                setMascot(true)
+                save()
+            end
+        end)
+    end))
+    Library:GiveSignal(restore.InputEnded:Connect(function(input)
+        if input == holding or input.UserInputType == Enum.UserInputType.MouseButton1 then holding = nil end
+    end))
+    Library:GiveSignal(restore.Activated:Connect(function()
+        holding = nil
+        if used or (startedAt and (restore.AbsolutePosition - startedAt).Magnitude > 10) then return end
+        Library:Toggle()
+    end))
+    Library:GiveSignal(remove.Activated:Connect(function()
+        setMascot(false)
+        save()
+    end))
+
     Library:GiveSignal(random.Activated:Connect(function()
         for key, list in { cor = COLORS, roupa = CLOTHES, oculos = GLASSES, chapeu = HATS, extra = EXTRAS } do
             style[key] = list[math.random(1, #list)][1]
@@ -19836,7 +19890,9 @@ function Library._InstallWardrobe()
         apply(); refresh(); save()
     end))
     Library:GiveSignal(reset.Activated:Connect(function()
-        for key, value in DEFAULT do style[key] = value end
+        for key, value in DEFAULT do
+            if key ~= "mascote" then style[key] = value end
+        end
         apply(); refresh(); save()
     end))
     Library:GiveSignal(close.Activated:Connect(function() panel.Visible = false end))
