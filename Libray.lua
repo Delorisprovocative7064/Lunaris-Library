@@ -17853,6 +17853,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     local rubLastX, rubDirection, rubCount, rubTime = nil, 0, 0, 0
     local face = { curve = 0.5, open = 0, eye = 1, brow = 0, browAlpha = 1 }
     local colorNow = Color3.fromRGB(32, 55, 128)
+    local colorMood, colorTime = "", 0
 
     local function burst(at: Vector2, text: string, color: Color3, count: number, reach: number?)
         for _ = 1, count do
@@ -17933,6 +17934,30 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
+    -- ---------- fugir quando esta brava ----------
+    local escape: Vector2? = nil
+    local stamina, tiredUntil, dustTime = 4, 0, 0
+    local feet = {}
+    for side = 1, 2 do
+        feet[side] = shape(Button, SIZE / 2, SIZE, 13, 8, Color3.fromRGB(122, 163, 255), 800)
+        feet[side].Visible = false
+    end
+
+    local function flee(threat: Vector2): boolean
+        if mood ~= "angry" or clock < tiredUntil then return false end
+        if escape then return true end
+        local screen = ScreenGui.AbsoluteSize
+        local best, bestScore = nil, -math.huge
+        for _ = 1, 12 do
+            local spot = Vector2.new(rng:NextNumber(SIZE, screen.X - SIZE), rng:NextNumber(SIZE, screen.Y - SIZE))
+            local score = (spot - threat).Magnitude - (spot - center()).Magnitude * 0.35
+            if score > bestScore then best, bestScore = spot, score end
+        end
+        escape, flying, velocity = best, false, Vector2.zero
+        burst(center(), "💢", Color3.fromRGB(255, 90, 90), 1, 30)
+        return true
+    end
+
     -- ---------- mouse e toque ----------
     Library:GiveSignal(Button.MouseEnter:Connect(function()
         hovering = true
@@ -17949,6 +17974,8 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         local kind = input.UserInputType
         if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
         local at = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
+        pointer = at
+        if flee(at) then return end -- brava: nao deixa pegar
         press = {
             input = input, start = at, offset = center() - at,
             grabbed = false, travel = 0, last = at,
@@ -17967,6 +17994,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         pointer = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
 
         if not press then
+            if (pointer - center()).Magnitude < 95 and flee(pointer) then return end
             if hovering then rub(pointer.X) end
             return
         end
@@ -18119,10 +18147,31 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                     anger = 3
                     feel("angry", 9, true)
                 elseif anger >= 1 then
-                    feel("angry", 2.5, true)
+                    feel("angry", 8, true)
                 end
             end
+        elseif escape and mood == "angry" then
+            local move = escape - position
+            stamina -= dt
+            lastActivity = clock
+            if move.Magnitude < 12 then
+                escape = nil
+            else
+                position += move.Unit * math.min(move.Magnitude, 620 * dt)
+                spin = math.clamp(move.X, -18, 18)
+            end
+            dustTime += dt
+            if dustTime > 0.12 then
+                dustTime = 0
+                burst(position + Vector2.new(0, 28), "●", Color3.fromRGB(190, 190, 200), 1, 18)
+            end
+            if stamina <= 0 then -- cansou: agora da para pegar
+                escape, stamina, tiredUntil = nil, 4, clock + 3
+                burst(position, "💦", WHITE, 3, 40)
+            end
         else
+            escape = nil
+            if mood ~= "angry" then stamina = 4 end
             spin = lerp(spin, math.sin(clock * 1.6) * 6, math.min(1, dt * 7))
         end
         position = Vector2.new(
@@ -18133,7 +18182,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         -- humor atual
         if clock > moodUntil then
             if mood == "dizzy" and anger >= 1 then
-                feel("angry", 3, true)
+                feel("angry", 8, true)
             elseif clock - lastActivity > 40 and not hovering then
                 mood = "sleep"
             else
@@ -18161,8 +18210,14 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         face.brow = lerp(face.brow, target[4], blend)
         face.browAlpha = lerp(face.browAlpha, target[5], blend)
         colorNow = colorNow:Lerp(target[6], blend * 0.6)
-        bodyGradient.Color = ColorSequence.new(colorNow, colorNow:Lerp(Color3.new(0, 0, 0), 0.6))
-        bodyStroke.Color = colorNow:Lerp(Color3.new(1, 1, 1), 0.45)
+        if mood ~= colorMood then
+            colorMood, colorTime = mood, 0.6
+        end
+        if colorTime > 0 then
+            colorTime -= dt
+            bodyGradient.Color = ColorSequence.new(colorNow, colorNow:Lerp(Color3.new(0, 0, 0), 0.6))
+            bodyStroke.Color = colorNow:Lerp(Color3.new(1, 1, 1), 0.45)
+        end
 
         local blink = 1
         if clock > nextBlink then
@@ -18226,6 +18281,12 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         Body.Rotation = spin
         moon.Position = UDim2.fromOffset(half + math.cos(clock * 1.8) * 37, half + math.sin(clock * 1.8) * 15)
         moon.ZIndex = math.sin(clock * 1.8) > 0 and 807 or 800
+        for side = 1, 2 do
+            local stride = math.sin(clock * 28 + side * math.pi)
+            feet[side].Visible = escape ~= nil
+            feet[side].Position = UDim2.fromOffset(half + (side == 1 and -13 or 13) + stride * 7,
+                SIZE + 3 - math.max(0, stride) * 7)
+        end
         Button.Position = UDim2.fromOffset(position.X, position.Y)
     end))
 
@@ -18247,112 +18308,67 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return 1 + 2.4 * u * u * u + 1.4 * u * u
     end
 
+    -- "fantasma" leve: o hub de verdade so liga ou desliga, sem ser movido
+    local ghost = make("Frame", {
+        Name = "MascotWarp", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false,
+        BackgroundColor3 = Library.Scheme.BackgroundColor, BorderSizePixel = 0, ZIndex = 700,
+    }, ScreenGui)
+    round(ghost, UDim.new(0, 14))
+    local ghostStroke = make("UIStroke", { Thickness = 3, Color = Library.Scheme.AccentColor }, ghost)
+
     local function warp(opening: boolean)
-        busy = true
-        local home = MainFrame.AbsolutePosition + MainFrame.AbsoluteSize / 2 - ScreenGui.AbsolutePosition
         local size = MainFrame.AbsoluteSize
-        local oldAnchor, oldPosition, oldParent = MainFrame.AnchorPoint, MainFrame.Position, MainFrame.Parent
+        if size.X <= 0 then
+            baseVisibility(opening)
+            return
+        end
+        busy = true
+        local home = MainFrame.AbsolutePosition + size / 2 - ScreenGui.AbsolutePosition
+        if not opening then
+            baseVisibility(false)
+        end
 
-        local group = make("CanvasGroup", {
-            Name = "MascotWarp", AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(home.X, home.Y),
-            Size = UDim2.fromOffset(size.X + 24, size.Y + 24),
-            BackgroundTransparency = 1, BorderSizePixel = 0,
-            GroupTransparency = opening and 1 or 0, ZIndex = MainFrame.ZIndex,
-        }, ScreenGui)
-        local groupScale = make("UIScale", { Scale = opening and 0.04 or 1 }, group)
-        MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-        MainFrame.Position = UDim2.fromScale(0.5, 0.5)
-        MainFrame.Parent = group
-
-        local duration = opening and 0.75 or 0.6
-        local elapsed, trail = 0, 0
+        local duration = opening and 0.32 or 0.28
+        local elapsed = 0
         local connection
-
-        ring(center(), Library.Scheme.AccentColor, 20, 190, 0.6)
-        ring(center(), WHITE, 10, 120, 0.45)
+        ghost.Visible = true
+        ring(center(), Library.Scheme.AccentColor, 20, 170, 0.45)
         feel(opening and "happy" or "surprised", 1.2)
         pop(opening and 8 or -5)
 
-        local function finish()
-            connection:Disconnect()
-            if not MainFrame.Parent then
-                busy = false
-                return
-            end
-            MainFrame.Parent = oldParent
-            MainFrame.AnchorPoint, MainFrame.Position = oldAnchor, oldPosition
-            group:Destroy()
-            busy = false
+        local function step(dt)
+            elapsed += dt
+            local t = math.min(elapsed / duration, 1)
+            -- k = 0 dentro do mascote, k = 1 no lugar do hub
+            local k = opening and 1 - (1 - t) ^ 3 or 1 - t ^ 3
+            local bounce = opening and math.sin(t * math.pi) * 0.07 or 0
+            local mascot = center()
+            local direction = home - mascot
+            local at = mascot:Lerp(home, k) + Vector2.new(-direction.Y, direction.X) * math.sin(k * math.pi) * 0.18
+            ghost.Position = UDim2.fromOffset(at.X, at.Y)
+            ghost.Size = UDim2.fromOffset(20 + (size.X - 20) * (k + bounce), 20 + (size.Y - 20) * (k + bounce))
+            ghost.Rotation = (1 - k) * (opening and -25 or 160)
+            ghost.BackgroundTransparency = 0.45 - k * 0.35
+            ghostStroke.Transparency = 0
 
+            if t < 1 then return end
+            connection:Disconnect()
+            ghost.Visible = false
+            busy = false
             if opening then
-                ring(home, Library.Scheme.AccentColor, size.Y * 0.4, size.X * 1.25, 0.55)
-                burst(home - size / 2, "✦", WHITE, 6, 70)
-                burst(home + size / 2, "✦", WHITE, 6, 70)
-                -- brilho passando pela janela
-                local shine = make("Frame", {
-                    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
-                    Position = UDim2.fromOffset(home.X - size.X / 2, home.Y - size.Y / 2),
-                    Size = UDim2.fromOffset(size.X, size.Y), ZIndex = 700,
-                }, ScreenGui)
-                round(shine, UDim.new(0, Library.CornerRadius))
-                local gradient = make("UIGradient", {
-                    Rotation = 20, Offset = Vector2.new(-1, 0),
-                    Transparency = NumberSequence.new({
-                        NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1),
-                        NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(0.6, 1),
-                        NumberSequenceKeypoint.new(1, 1),
-                    }),
-                }, shine)
-                local sweep = TweenService:Create(gradient, TweenInfo.new(0.5), { Offset = Vector2.new(1, 0) })
-                sweep.Completed:Once(function() shine:Destroy() end)
-                sweep:Play()
+                baseVisibility(true)
+                burst(home - size / 2, "✦", WHITE, 3, 60)
+                burst(home + size / 2, "✦", WHITE, 3, 60)
             else
-                baseVisibility(false)
                 feel("happy", 1.4, true)
                 pop(11) -- "engoliu" o hub
-                burst(center(), "✦", Color3.fromRGB(255, 225, 110), 9, 75)
-                ring(center(), Library.Scheme.AccentColor, 30, 130, 0.45)
+                burst(center(), "✦", Color3.fromRGB(255, 225, 110), 5, 70)
             end
         end
 
-        connection = RunService.RenderStepped:Connect(function(dt)
-            elapsed += dt
-            local t = math.min(elapsed / duration, 1)
-            if Library.Unloaded or not MainFrame.Parent then
-                finish()
-                return
-            end
-
-            -- k = 0 dentro do mascote, k = 1 no lugar normal
-            local k, scale
-            if opening then
-                k = 1 - (1 - t) ^ 4
-                scale = math.max(0.04, easeOutBack(t))
-            else
-                local s = math.clamp((t - 0.18) / 0.82, 0, 1)
-                k = 1 - s * s * s
-                scale = t < 0.18 and 1 + math.sin(t / 0.18 * math.pi / 2) * 0.07
-                    or math.max(0.03, 1.07 * k)
-            end
-
-            local mascot = center()
-            local direction = home - mascot
-            local side = Vector2.new(-direction.Y, direction.X)
-            local at = mascot:Lerp(home, k) + side * math.sin(k * math.pi) * 0.22
-            group.Position = UDim2.fromOffset(at.X, at.Y)
-            group.Rotation = (1 - k) * (opening and -28 or 200)
-            group.GroupTransparency = math.clamp(1 - k * 2.2, 0, 1)
-            groupScale.Scale = scale
-
-            trail += dt
-            if trail > 0.04 and t < 0.85 then
-                trail = 0
-                burst(at, "✦", Library.Scheme.AccentColor, 1, 30)
-            end
-
-            if t >= 1 then finish() end
-        end)
+        step(0)
+        connection = RunService.RenderStepped:Connect(step)
+        Library:GiveSignal(connection)
     end
 
     Library.Toggle = function(self, value)
@@ -18364,9 +18380,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             return BaseToggle(self, value)
         end
 
-        if opening then
-            baseVisibility(true)
-        end
         warp(opening)
     end
 
@@ -18374,6 +18387,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     if Library.Toggled and Library.Animations.Enabled ~= false then
         task.defer(function()
             if Library.Toggled and not busy and MainFrame.Parent then
+                baseVisibility(false)
                 warp(true)
             end
         end)
