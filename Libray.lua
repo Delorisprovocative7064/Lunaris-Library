@@ -13359,6 +13359,7 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.new(0, SidebarWidth, 1, -70),
             Parent = MainFrame,
         })
+        Library.BasaltSidebar = Tabs
         New("UIListLayout", {
             FillDirection = Enum.FillDirection.Vertical,
             HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -18673,6 +18674,8 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         stopGoing = function() errand = nil end,
     })
 
+    Library._InstallVisual(MainFrame)
+
     -- animacao de entrada quando o hub ja abre sozinho
     if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false then
         task.defer(function()
@@ -18743,7 +18746,6 @@ function Library._InstallExtras(api)
     end
 
     local hat = glyph(body, "", 28, 1, 24, WHITE, 810)
-    local glasses = glyph(body, "🕶️", 28, 24, 30, WHITE, 809)
 
     -- gorro desenhado: cone curvado, barra branca e pompom
     local gorro = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 810 }, body)
@@ -19010,7 +19012,6 @@ function Library._InstallExtras(api)
         local wearing = level() < 3 and (night or Library.Gorro == true)
         gorro.Visible = wearing
         hat.Text = if wearing then "" elseif level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
-        glasses.Visible = not night and level() >= 2 and mood == "idle"
 
         -- Ano-Novo
         local party = Library.Fogos or (now.month == 12 and now.day == 31) or (now.month == 1 and now.day == 1)
@@ -19036,6 +19037,212 @@ function Library._InstallExtras(api)
     task.delay(1, function()
         if not Library.Unloaded then say("oi! segura em mim 👋", 3) end
     end)
+end
+
+-- ============================================================
+-- VISUAL: vidro liquido ajustavel e abas que da pra reordenar
+function Library._InstallVisual(MainFrame: GuiObject)
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do
+            object[key] = value
+        end
+        object.Parent = parent
+        return object
+    end
+    local function round(object, radius)
+        make("UICorner", { CornerRadius = radius or UDim.new(1, 0) }, object)
+    end
+    local function isPointer(input)
+        return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+    end
+    local function isMove(input)
+        return input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
+    end
+
+    -- ---------- vidro liquido ----------
+    local glass = 0.35
+    pcall(function() glass = math.clamp(tonumber(readfile("BasaltVidro.txt")) or glass, 0, 1) end)
+    local originals = setmetatable({}, { __mode = "k" })
+
+    local function isPanel(object): boolean
+        if not object:IsA("GuiObject") then return false end
+        local color, scheme = object.BackgroundColor3, Library.Scheme
+        return color == scheme.BackgroundColor or color == scheme.MainColor
+            or (scheme.SidebarColor ~= nil and color == scheme.SidebarColor)
+    end
+
+    local function paint(object)
+        local base = originals[object]
+        if base == nil then
+            if not isPanel(object) or object.BackgroundTransparency >= 1 then return end
+            base = object.BackgroundTransparency
+            originals[object] = base
+        end
+        object.BackgroundTransparency = base + (1 - base) * glass * 0.85
+    end
+
+    -- reflexo que passa devagar pela janela
+    local sheen = make("Frame", {
+        Name = "GlassSheen", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0,
+        BackgroundColor3 = Color3.new(1, 1, 1), Active = false, ZIndex = 50,
+    }, MainFrame)
+    round(sheen, UDim.new(0, Library.CornerRadius))
+    local gradient = make("UIGradient", { Rotation = 30, Offset = Vector2.new(-0.6, 0) }, sheen)
+    TweenService:Create(gradient, TweenInfo.new(5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        { Offset = Vector2.new(0.6, 0) }):Play()
+
+    -- controle vertical: quanto mais pra cima, mais transparente
+    local track = make("TextButton", {
+        Name = "GlassSlider", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(1, 10, 0.5, 0), Size = UDim2.fromOffset(14, 160),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.75,
+        BorderSizePixel = 0, ZIndex = 60,
+    }, MainFrame)
+    round(track)
+    local knob = make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22),
+        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 61,
+    }, track)
+    round(knob)
+
+    function Library:SetGlass(value: number)
+        glass = math.clamp(value, 0, 1)
+        for _, object in MainFrame:GetDescendants() do
+            if object ~= sheen and object ~= track and object ~= knob then paint(object) end
+        end
+        paint(MainFrame)
+        gradient.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 1),
+            NumberSequenceKeypoint.new(0.5, 1 - glass * 0.16),
+            NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 1),
+        })
+        knob.Position = UDim2.fromScale(0.5, 1 - glass)
+    end
+
+    Library:GiveSignal(MainFrame.DescendantAdded:Connect(function(object)
+        task.defer(function()
+            if object.Parent and object ~= sheen then paint(object) end
+        end)
+    end))
+
+    local sliding = false
+    local function slide(input)
+        local height = track.AbsoluteSize.Y
+        if height > 0 then
+            Library:SetGlass(1 - (input.Position.Y - track.AbsolutePosition.Y) / height)
+        end
+    end
+    Library:GiveSignal(track.InputBegan:Connect(function(input)
+        if isPointer(input) then
+            sliding = true
+            slide(input)
+        end
+    end))
+
+    -- ---------- reordenar abas ----------
+    local sidebar = Library.BasaltSidebar
+    local saved = {}
+    pcall(function()
+        local index = 0
+        for name in readfile("BasaltAbas.txt"):gmatch("[^\n]+") do
+            index += 1
+            saved[name] = index
+        end
+    end)
+
+    local function nameOf(button): string
+        local label = button:FindFirstChildWhichIsA("TextLabel", true)
+        return label and label.Text or button.Name
+    end
+
+    local function ordered()
+        local list = {}
+        for _, child in sidebar:GetChildren() do
+            if child:IsA("GuiObject") then table.insert(list, child) end
+        end
+        table.sort(list, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+        return list
+    end
+
+    local hold = nil
+
+    local function watchTab(button)
+        if not button:IsA("TextButton") then return end
+        task.defer(function()
+            local index = saved[nameOf(button)]
+            button.LayoutOrder = index or (100 + button.LayoutOrder)
+        end)
+        Library:GiveSignal(button.InputBegan:Connect(function(input)
+            if not isPointer(input) then return end
+            local current = { button = button, input = input, start = input.Position, dragging = false }
+            hold = current
+            task.delay(0.35, function()
+                if hold ~= current or Library.Unloaded then return end
+                current.dragging = true
+                sidebar.ScrollingEnabled = false
+                current.scale = make("UIScale", { Scale = 1.08 }, button)
+                current.stroke = make("UIStroke", { Thickness = 2, Color = Library.Scheme.AccentColor }, button)
+            end)
+        end))
+    end
+
+    local function moveTab(y: number)
+        local list, target = ordered(), 1
+        for _, child in list do
+            if child ~= hold.button and y > child.AbsolutePosition.Y + child.AbsoluteSize.Y / 2 then
+                target += 1
+            end
+        end
+        table.remove(list, table.find(list, hold.button))
+        table.insert(list, target, hold.button)
+        for index, child in list do
+            child.LayoutOrder = index
+        end
+    end
+
+    local function drop()
+        local current = hold
+        hold, sliding = nil, false
+        if not current or not current.dragging then return end
+        sidebar.ScrollingEnabled = true
+        current.scale:Destroy()
+        current.stroke:Destroy()
+        local names = {}
+        for index, child in ordered() do
+            if child:IsA("TextButton") then
+                table.insert(names, nameOf(child))
+                saved[nameOf(child)] = index
+            end
+        end
+        pcall(function() writefile("BasaltAbas.txt", table.concat(names, "\n")) end)
+    end
+
+    Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
+        if not isMove(input) then return end
+        if sliding then
+            slide(input)
+        elseif hold then
+            if hold.dragging then
+                moveTab(input.Position.Y)
+            elseif (input.Position - hold.start).Magnitude > 10 then
+                hold = nil -- era so uma rolagem
+            end
+        end
+    end))
+    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
+        if not isPointer(input) then return end
+        if sliding then
+            pcall(function() writefile("BasaltVidro.txt", tostring(glass)) end)
+        end
+        drop()
+    end))
+
+    if sidebar then
+        for _, child in sidebar:GetChildren() do watchTab(child) end
+        Library:GiveSignal(sidebar.ChildAdded:Connect(watchTab))
+    end
+    Library:SetGlass(glass)
 end
 
 local OriginalCreateWindow = Library.CreateWindow
