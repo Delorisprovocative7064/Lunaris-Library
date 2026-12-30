@@ -17899,6 +17899,8 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return position or (ScreenGui.AbsoluteSize - Vector2.new(48, 48))
     end
 
+    local petReward: (() -> ())? = nil
+
     local function pet()
         if mood == "angry" then
             anger -= 1
@@ -17909,6 +17911,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             anger = 0
         end
         feel("love", 2.2, true)
+        if petReward then petReward() end
         burst(center() - Vector2.new(0, 22), "♥", Color3.fromRGB(255, 92, 138), 2, 40)
         jump = math.max(jump, 5)
     end
@@ -17958,6 +17961,9 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         pop(6)
         return true
     end
+
+    -- ---------- ir ate um objetivo (biscoito, estrela) ----------
+    local errand = nil
 
     -- ---------- tedio: brincadeiras ----------
     local activity = nil
@@ -18100,6 +18106,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             if (pointer - press.start).Magnitude > 32 then
                 press.grabbed = true
                 perch, riseTo, landedAt = nil, nil, nil
+                errand = nil
                 feel("surprised", 0.6)
             else
                 rub(pointer.X) -- no celular, esfregar o dedo faz carinho
@@ -18125,7 +18132,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 feel("surprised", 1, true)
                 burst(center(), "✦", WHITE, 5)
             end
-        elseif canClick and current.travel < 24 then
+        elseif canClick and current.travel < 24 and not current.consumed then
             anger = math.max(0, anger - 0.25)
             pop(6)
             Library:Toggle()
@@ -18215,7 +18222,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
         -- sono e tedio
         local sleepAfter = Library.TempoDormir or 30
-        local away = clock - math.max(lastInput, lastActivity)
+        local away = clock - lastInput
         if mood == "sleep" and clock - lastInput < 0.2 then
             feel("surprised", 1, true) -- acordou assustado
             jump = 12
@@ -18231,7 +18238,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             stopActivity()
             nextActivity = clock + rng:NextNumber(5, 10)
         end
-        if not activity and clock > nextActivity and mood == "idle" and not press and not flying
+        if not activity and not errand and clock > nextActivity and mood == "idle" and not press and not flying
             and not landedAt and not riseTo
             and clock - lastActivity > 7 and away < sleepAfter - 4 then
             startActivity()
@@ -18319,6 +18326,23 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 escape, stamina, tiredUntil = nil, 4, clock + 3
                 burst(position, "💦", WHITE, 3, 40)
             end
+        elseif errand then
+            escape = nil
+            local goal = errand.target()
+            if not goal then
+                errand = nil
+            else
+                local move = goal - position
+                climbing = true
+                if move.Magnitude < 30 then
+                    local arrive = errand.arrive
+                    errand = nil
+                    arrive()
+                else
+                    position += move.Unit * math.min(move.Magnitude, 420 * dt)
+                    spin = math.clamp(move.X * 0.2, -18, 18)
+                end
+            end
         elseif activity and activity.name == "chase" then
             escape = nil
             local move = pointer - position
@@ -18357,7 +18381,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if clock > moodUntil then
             if mood == "dizzy" and anger >= 1 then
                 feel("angry", 8, true)
-            elseif clock - math.max(lastInput, lastActivity) >= (Library.TempoDormir or 30) and not hovering then
+            elseif clock - lastInput >= (Library.TempoDormir or 30) and not hovering then
                 mood = "sleep"
             else
                 if mood == "angry" then anger = 0 end
@@ -18634,6 +18658,21 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
+    Library._InstallExtras({
+        make = make, glyph = glyph, burst = burst, feel = feel, pop = pop,
+        screen = ScreenGui, body = Body, button = Button, center = center,
+        mood = function() return mood end,
+        press = function() return press end,
+        jump = function(height) jump = height end,
+        onPet = function(callback) petReward = callback end,
+        go = function(target, arrive)
+            stopActivity()
+            perch, riseTo, landedAt, flying = nil, nil, nil, false
+            errand = { target = target, arrive = arrive }
+        end,
+        stopGoing = function() errand = nil end,
+    })
+
     -- animacao de entrada quando o hub ja abre sozinho
     if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false then
         task.defer(function()
@@ -18643,6 +18682,331 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             end
         end)
     end
+end
+
+-- ============================================================
+-- EXTRAS DO MASCOTE: falas, comida, amizade, bola, estrela, jogo, amigos e fogos
+function Library._InstallExtras(api)
+    local rng = Random.new()
+    local make, glyph, burst, feel = api.make, api.glyph, api.burst, api.feel
+    local screenGui, body = api.screen, api.body
+    local WHITE = Color3.fromRGB(240, 244, 255)
+    local GOLD = Color3.fromRGB(255, 215, 90)
+
+    -- ---------- salvar progresso ----------
+    local points, record = 0, 0
+    pcall(function()
+        local a, b = readfile("BasaltMascote.txt"):match("(%d+);(%d+)")
+        points, record = tonumber(a) or 0, tonumber(b) or 0
+    end)
+    local function save()
+        pcall(function() writefile("BasaltMascote.txt", string.format("%d;%d", points, record)) end)
+    end
+
+    -- ---------- balao de fala ----------
+    local bubble = make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(170, 34), Visible = false,
+        BackgroundColor3 = WHITE, BorderSizePixel = 0, Text = "", TextWrapped = true,
+        TextColor3 = Color3.fromRGB(25, 30, 60), TextSize = 13, Font = Enum.Font.GothamBold, ZIndex = 860,
+    }, screenGui)
+    make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
+    local bubbleTime = 0
+    local function say(text: string, duration: number?)
+        bubble.Text, bubble.Visible = text, true
+        bubbleTime = duration or 2.2
+        api.pop(2)
+    end
+
+    local phrases = {
+        love = { "que gostoso! ♥", "mais carinho!" }, angry = { "me larga!", "nem chega perto!" },
+        dizzy = { "tudo girando...", "ai ai ai" }, sleep = { "zzz...", "só 5 minutinhos..." },
+        happy = { "eba!", "boa!" }, sad = { "ah não...", "poxa" }, surprised = { "eita!", "ué?!" },
+    }
+
+    -- ---------- amizade e acessorios ----------
+    local function level(): number
+        return math.min(4, math.floor(points / 20))
+    end
+    local function firework(at: Vector2)
+        local colors = { GOLD, Color3.fromRGB(255, 90, 140), Color3.fromRGB(100, 220, 255), Color3.fromRGB(130, 255, 140) }
+        burst(at, "✦", colors[rng:NextInteger(1, 4)], 14, 110)
+    end
+    local function reward(amount: number)
+        local before = level()
+        points += amount
+        save()
+        if level() > before then
+            say("amizade nível " .. level() .. "! ♥", 3)
+            firework(api.center() - Vector2.new(0, 70))
+        end
+    end
+
+    local hat = glyph(body, "", 28, 1, 24, WHITE, 810)
+    local glasses = glyph(body, "🕶️", 28, 24, 30, WHITE, 809)
+
+    -- ---------- menu: comida e bola ----------
+    local function roundButton(text: string)
+        local button = make("TextButton", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 36), Visible = false,
+            BackgroundColor3 = Color3.fromRGB(30, 40, 80), BorderSizePixel = 0, AutoButtonColor = true,
+            Text = text, TextSize = 21, TextColor3 = WHITE, ZIndex = 870,
+        }, screenGui)
+        make("UICorner", { CornerRadius = UDim.new(1, 0) }, button)
+        return button
+    end
+    local foodButton, ballButton = roundButton("🍪"), roundButton("⚽")
+    local menuTime = 0
+
+    local cookie = glyph(screenGui, "🍪", 0, 0, 28, WHITE, 840)
+    cookie.Visible = false
+    local hunger = 0
+
+    local ball = roundButton("⚽")
+    ball.BackgroundTransparency, ball.TextSize = 1, 34
+    ball.Size = UDim2.fromOffset(48, 48)
+    local ballPosition, ballVelocity, kicks = nil, Vector2.zero, 0
+
+    local star = roundButton("⭐")
+    star.BackgroundTransparency = 1
+    local starPosition, starVelocity = nil, Vector2.zero
+    local nextStar = rng:NextNumber(45, 90)
+
+    Library:GiveSignal(foodButton.Activated:Connect(function()
+        menuTime = 0
+        local screen = screenGui.AbsoluteSize
+        local at = Vector2.new(rng:NextNumber(60, screen.X - 60), rng:NextNumber(80, screen.Y - 60))
+        cookie.Position, cookie.Visible = UDim2.fromOffset(at.X, at.Y), true
+        say("BISCOITO!!")
+        api.go(function() return at end, function()
+            cookie.Visible, hunger = false, 0
+            burst(at, "●", Color3.fromRGB(205, 140, 80), 7, 35)
+            feel("love", 2, true)
+            say("nhac! delícia")
+            reward(5)
+        end)
+    end))
+
+    Library:GiveSignal(ballButton.Activated:Connect(function()
+        menuTime = 0
+        local screen = screenGui.AbsoluteSize
+        ballPosition = Vector2.new(math.clamp(api.center().X, 80, screen.X - 80), screen.Y * 0.3)
+        ballVelocity, kicks = Vector2.zero, 0
+        say("toca na bola! recorde: " .. record, 3)
+    end))
+
+    Library:GiveSignal(ball.Activated:Connect(function()
+        if not ballPosition then return end
+        kicks += 1
+        ballVelocity = Vector2.new(rng:NextNumber(-220, 220), -620)
+        burst(ballPosition, "✦", WHITE, 3, 35)
+        say(kicks .. "!", 1)
+    end))
+
+    Library:GiveSignal(star.Activated:Connect(function()
+        if not starPosition then return end
+        firework(starPosition)
+        starPosition, star.Visible = nil, false
+        api.stopGoing()
+        say("você pegou a estrela!")
+        reward(5)
+    end))
+
+    local function openMenu()
+        menuTime = 4
+    end
+    Library:GiveSignal(api.button.MouseEnter:Connect(openMenu))
+    Library:GiveSignal(api.button.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.Touch
+            and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+        local press = api.press()
+        task.delay(0.55, function() -- segurar abre o menu (celular)
+            if press and api.press() == press and not press.grabbed then
+                press.consumed = true
+                openMenu()
+            end
+        end)
+    end))
+
+    -- ---------- reacoes ao jogo ----------
+    local player = Library.LocalPlayer
+    local function watchCharacter(character)
+        task.spawn(function()
+            local humanoid = character:WaitForChild("Humanoid", 10)
+            if humanoid then
+                Library:GiveSignal(humanoid.Died:Connect(function()
+                    feel("sad", 2.5, true)
+                    say("NÃÃÃO! você morreu!", 2.5)
+                end))
+            end
+        end)
+    end
+    if player.Character then watchCharacter(player.Character) end
+    Library:GiveSignal(player.CharacterAdded:Connect(function(character)
+        watchCharacter(character)
+        feel("happy", 2, true)
+        api.jump(14)
+        say("voltou! 🎉")
+    end))
+
+    -- ---------- amigos no servidor ----------
+    local friends = {}
+    local function checkFriend(other, joined: boolean)
+        if other == player then return end
+        task.spawn(function()
+            local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
+            if not ok or not isFriend or Library.Unloaded then return end
+            friends[other] = true
+            feel("happy", 3, true)
+            api.jump(18)
+            say(other.DisplayName .. (joined and " chegou!! 🎉" or " tá aqui! 🎉"), 3.5)
+            firework(api.center() - Vector2.new(0, 60))
+        end)
+    end
+    Library:GiveSignal(Players.PlayerAdded:Connect(function(other) checkFriend(other, true) end))
+    Library:GiveSignal(Players.PlayerRemoving:Connect(function(other)
+        if friends[other] then
+            friends[other] = nil
+            feel("sad", 2, true)
+            say(other.DisplayName .. " saiu...", 3)
+        end
+    end))
+    for _, other in Players:GetPlayers() do
+        checkFriend(other, false)
+    end
+
+    -- ---------- atualizacao ----------
+    local lastMood, sayCooldown, slow, nextFirework, flungAt = "idle", 0, 1, 3, 0
+    local greetedYear = false
+
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if Library.Unloaded then return end
+        dt = math.min(dt, 1 / 30)
+        local screen, at = screenGui.AbsoluteSize, api.center()
+        if screen.X <= 0 then return end
+
+        -- falas conforme o humor
+        sayCooldown -= dt
+        local mood = api.mood()
+        if mood ~= lastMood then
+            lastMood = mood
+            local list = phrases[mood]
+            if list and sayCooldown <= 0 and not bubble.Visible then
+                say(list[rng:NextInteger(1, #list)], 1.8)
+                sayCooldown = 6
+            end
+        end
+        bubbleTime -= dt
+        bubble.Visible = bubbleTime > 0
+        bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 40))
+
+        menuTime -= dt
+        foodButton.Visible, ballButton.Visible = menuTime > 0, menuTime > 0
+        foodButton.Position = UDim2.fromOffset(math.clamp(at.X - 46, 20, screen.X - 20), math.max(20, at.Y - 20))
+        ballButton.Position = UDim2.fromOffset(math.clamp(at.X + 46, 20, screen.X - 20), math.max(20, at.Y - 20))
+
+        hunger += dt
+        if hunger > 240 then
+            hunger = 150 -- reclama de novo daqui a 90s
+            say("tô com fome... 🍪", 3)
+        end
+
+        -- embaixadinhas
+        ball.Visible = ballPosition ~= nil
+        if ballPosition then
+            ballVelocity += Vector2.new(0, 900 * dt)
+            ballPosition += ballVelocity * dt
+            if ballPosition.X < 24 or ballPosition.X > screen.X - 24 then
+                ballVelocity = Vector2.new(-ballVelocity.X, ballVelocity.Y)
+                ballPosition = Vector2.new(math.clamp(ballPosition.X, 24, screen.X - 24), ballPosition.Y)
+            end
+            ball.Position = UDim2.fromOffset(ballPosition.X, ballPosition.Y)
+            ball.Rotation += ballVelocity.X * dt
+            if ballPosition.Y > screen.Y - 24 then
+                ballPosition = nil
+                if kicks > record then
+                    record = kicks
+                    save()
+                    say("NOVO RECORDE: " .. record .. "!", 3)
+                    firework(at - Vector2.new(0, 60))
+                else
+                    say("caiu! fez " .. kicks, 2.5)
+                end
+                reward(math.min(kicks, 20))
+            end
+        end
+
+        -- estrela cadente
+        nextStar -= dt
+        if nextStar <= 0 and not starPosition and not ballPosition then
+            nextStar = rng:NextNumber(60, 120)
+            starPosition = Vector2.new(-20, rng:NextNumber(60, screen.Y * 0.45))
+            starVelocity = Vector2.new(190, 45)
+            if not cookie.Visible and mood ~= "sleep" and mood ~= "angry" then
+                say("uma estrela! ⭐")
+                api.go(function() return starPosition end, function()
+                    if not starPosition then return end
+                    firework(starPosition)
+                    starPosition = nil
+                    feel("happy", 2, true)
+                    say("peguei!! ⭐")
+                    reward(5)
+                end)
+            end
+        end
+        star.Visible = starPosition ~= nil
+        if starPosition then
+            starPosition += starVelocity * dt
+            star.Position = UDim2.fromOffset(starPosition.X, starPosition.Y)
+            star.Rotation += 200 * dt
+            if starPosition.X > screen.X + 30 then
+                starPosition = nil
+                api.stopGoing()
+            end
+        end
+
+        -- arremessado no jogo
+        slow += dt
+        flungAt -= dt
+        if slow > 0.2 then
+            slow = 0
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if root and flungAt <= 0 and root.AssemblyLinearVelocity.Magnitude > 180 then
+                flungAt = 6
+                feel("dizzy", 2, true)
+                say("VOANDOOO!")
+            end
+        end
+
+        -- horario e acessorios
+        local now = os.date("*t")
+        local night = now.hour >= 19 or now.hour < 6
+        hat.Text = if level() >= 3 then "👑" elseif night then "🎅" elseif level() >= 1 then "🧢" else ""
+        glasses.Visible = not night and level() >= 2 and mood == "idle"
+
+        -- Ano-Novo
+        local party = Library.Fogos or (now.month == 12 and now.day == 31) or (now.month == 1 and now.day == 1)
+        if party then
+            nextFirework -= dt
+            if nextFirework <= 0 then
+                nextFirework = rng:NextNumber(12, 25)
+                firework(Vector2.new(rng:NextNumber(100, screen.X - 100), rng:NextNumber(80, screen.Y * 0.4)))
+            end
+            if now.month == 1 and not greetedYear then
+                greetedYear = true
+                say("FELIZ ANO NOVO!! 🎆", 6)
+                for i = 1, 6 do
+                    task.delay(i * 0.35, function()
+                        if not Library.Unloaded then firework(Vector2.new(screen.X * i / 7, screen.Y * 0.25)) end
+                    end)
+                end
+            end
+        end
+    end))
+
+    api.onPet(function() reward(2) end)
+    task.delay(1, function()
+        if not Library.Unloaded then say("oi! segura em mim 👋", 3) end
+    end)
 end
 
 local OriginalCreateWindow = Library.CreateWindow
