@@ -17752,7 +17752,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     local rng = Random.new()
     local WHITE = Color3.fromRGB(240, 244, 255)
     local SIZE = 56
-    local GRAVITY = 1500 -- coloque 0 para ele flutuar como no espaco
+    local GRAVITY = 650 -- menor = cai mais devagar; 0 = nunca cai
 
     local function make(class, props, parent)
         local object = Instance.new(class)
@@ -17934,6 +17934,31 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
+    -- ---------- subir e entrar no hub ----------
+    local perch: Vector2? = nil -- posicao relativa ao canto do hub
+    local landedAt, riseTo = nil, nil
+    local nextClimb = 8
+
+    local function hubRect()
+        if not Library.Toggled or not MainFrame.Visible or MainFrame.AbsoluteSize.X <= 0 then return nil end
+        return MainFrame.AbsolutePosition - ScreenGui.AbsolutePosition, MainFrame.AbsoluteSize
+    end
+
+    local function tryEnterHub(): boolean
+        local corner, size = hubRect()
+        if not corner then return false end
+        local offset = position - corner
+        if offset.X < 0 or offset.X > size.X or offset.Y < -50 or offset.Y > size.Y then return false end
+        if offset.Y < 35 then
+            offset = Vector2.new(offset.X, -SIZE / 2 + 4) -- sentado em cima
+        end
+        perch = offset
+        flying, velocity = false, Vector2.zero
+        feel("happy", 1.5, true)
+        pop(6)
+        return true
+    end
+
     -- ---------- fugir quando esta brava ----------
     local escape: Vector2? = nil
     local stamina, tiredUntil, dustTime = 4, 0, 0
@@ -17954,6 +17979,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             if score > bestScore then best, bestScore = spot, score end
         end
         escape, flying, velocity = best, false, Vector2.zero
+        perch, riseTo, landedAt = nil, nil, nil
         burst(center(), "💢", Color3.fromRGB(255, 90, 90), 1, 30)
         return true
     end
@@ -18009,6 +18035,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if not press.grabbed then
             if (pointer - press.start).Magnitude > 32 then
                 press.grabbed = true
+                perch, riseTo, landedAt = nil, nil, nil
                 feel("surprised", 0.6)
             else
                 rub(pointer.X) -- no celular, esfregar o dedo faz carinho
@@ -18028,6 +18055,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             velocity = (last.at - first.at) / elapsed
             if velocity.Magnitude > 2800 then velocity = velocity.Unit * 2800 end
             flying = true
+            if velocity.Magnitude < 500 and tryEnterHub() then return end
             if velocity.Magnitude > 700 then
                 anger += 1
                 feel("surprised", 1, true)
@@ -18111,6 +18139,23 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
 
         -- fisica: segurado ou voando
         local half = SIZE / 2
+        -- o hub fechou com ele dentro ou em cima: cai
+        if perch and not hubRect() then
+            perch = nil
+            flying, velocity = true, Vector2.new(rng:NextNumber(-90, 90), -160)
+            feel("surprised", 1.2, true)
+        end
+        -- parado com o hub aberto, as vezes ele sobe sozinho
+        if clock > nextClimb then
+            nextClimb = clock + rng:NextNumber(10, 18)
+            local corner, size = hubRect()
+            if corner and not perch and not press and not flying and mood == "idle" and clock - lastActivity > 6 then
+                perch = Vector2.new(rng:NextNumber(SIZE, math.max(SIZE, size.X - SIZE)), -SIZE / 2 + 4)
+                riseTo, landedAt = nil, nil
+            end
+        end
+
+        local climbing = false
         if press and press.grabbed then
             local goal = pointer + press.offset
             local move = goal - position
@@ -18119,7 +18164,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             lastActivity = clock
         elseif flying then
             velocity += Vector2.new(0, GRAVITY * dt)
-            velocity *= math.exp(-0.7 * dt)
+            velocity *= math.exp(-0.45 * dt)
             position += velocity * dt
             spin += velocity.X * dt * 0.9
             local x, y, hit = position.X, position.Y, 0
@@ -18142,6 +18187,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             local onFloor = GRAVITY == 0 or y >= screen.Y - half - 1
             if onFloor and velocity.Magnitude < 70 then
                 flying, velocity = false, Vector2.zero
+                landedAt = clock
                 spin = (spin + 180) % 360 - 180
                 if anger >= 3 then
                     anger = 3
@@ -18169,9 +18215,25 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 escape, stamina, tiredUntil = nil, 4, clock + 3
                 burst(position, "💦", WHITE, 3, 40)
             end
+        elseif perch then
+            escape = nil
+            local corner = hubRect()
+            local move = corner + perch - position
+            climbing = move.Magnitude > 8
+            position += move * math.min(1, dt * (climbing and 5 or 20))
+            spin = lerp(spin, climbing and math.clamp(move.X * 0.2, -20, 20) or math.sin(clock * 1.6) * 5,
+                math.min(1, dt * 7))
         else
             escape = nil
             if mood ~= "angry" then stamina = 4 end
+            -- depois de um tempo no chao, volta a flutuar
+            if landedAt and clock - landedAt > 4 and mood ~= "angry" then
+                riseTo, landedAt = position.Y - 110, nil
+            end
+            if riseTo then
+                position = Vector2.new(position.X, lerp(position.Y, riseTo, math.min(1, dt * 1.5)))
+                if math.abs(position.Y - riseTo) < 3 then riseTo = nil end
+            end
             spin = lerp(spin, math.sin(clock * 1.6) * 6, math.min(1, dt * 7))
         end
         position = Vector2.new(
@@ -18274,7 +18336,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         jump = math.max(0, jump - dt * 30)
         local hop = math.abs(math.sin(clock * 11)) * jump
         local shake = mood == "angry" and math.sin(clock * 55) * 2.5 or 0
-        local float = (flying or press) and 0 or math.sin(clock * 2.2) * 2.5
+        local float = (flying or press) and 0 or math.sin(clock * 2.2) * (perch and 2 or 9)
         BodyScale.Scale = 1 + squash * 0.5 + (hovering and 0.08 or 0) + math.sin(clock * 2.2) * 0.02
         Body.Size = UDim2.fromOffset(SIZE * (1 - squash * 0.4), SIZE * (1 + squash * 0.4))
         Body.Position = UDim2.fromOffset(half + shake, half + float - hop)
@@ -18283,7 +18345,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         moon.ZIndex = math.sin(clock * 1.8) > 0 and 807 or 800
         for side = 1, 2 do
             local stride = math.sin(clock * 28 + side * math.pi)
-            feet[side].Visible = escape ~= nil
+            feet[side].Visible = escape ~= nil or climbing
             feet[side].Position = UDim2.fromOffset(half + (side == 1 and -13 or 13) + stride * 7,
                 SIZE + 3 - math.max(0, stride) * 7)
         end
@@ -18308,13 +18370,25 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return 1 + 2.4 * u * u * u + 1.4 * u * u
     end
 
-    -- "fantasma" leve: o hub de verdade so liga ou desliga, sem ser movido
-    local ghost = make("Frame", {
-        Name = "MascotWarp", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false,
-        BackgroundColor3 = Library.Scheme.BackgroundColor, BorderSizePixel = 0, ZIndex = 700,
-    }, ScreenGui)
-    round(ghost, UDim.new(0, 14))
-    local ghostStroke = make("UIStroke", { Thickness = 3, Color = Library.Scheme.AccentColor }, ghost)
+    -- animacao em fatias: pecas criadas uma vez so; o hub apenas liga ou desliga
+    if Library.AnimacaoAbrir == nil then Library.AnimacaoAbrir = true end
+    local SLICES = 8
+    local slices = {}
+    for i = 1, SLICES do
+        local slice = make("Frame", {
+            Name = "MascotWarp", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false,
+            BorderSizePixel = 0, ZIndex = 700,
+        }, ScreenGui)
+        round(slice, UDim.new(0, 6))
+        make("Frame", {
+            Name = "Line", BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 2), ZIndex = 701,
+        }, slice)
+        slices[i] = slice
+    end
+
+    local function tween(object, time, style, direction, delayTime, goal)
+        TweenService:Create(object, TweenInfo.new(time, style, direction, 0, false, delayTime), goal):Play()
+    end
 
     local function warp(opening: boolean)
         local size = MainFrame.AbsoluteSize
@@ -18323,52 +18397,69 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             return
         end
         busy = true
-        local home = MainFrame.AbsolutePosition + size / 2 - ScreenGui.AbsolutePosition
-        if not opening then
-            baseVisibility(false)
-        end
+        local corner = MainFrame.AbsolutePosition - ScreenGui.AbsolutePosition
+        local mascot = center()
+        local height = size.Y / SLICES
 
-        local duration = opening and 0.32 or 0.28
-        local elapsed = 0
-        local connection
-        ghost.Visible = true
-        ring(center(), Library.Scheme.AccentColor, 20, 170, 0.45)
-        feel(opening and "happy" or "surprised", 1.2)
-        pop(opening and 8 or -5)
-
-        local function step(dt)
-            elapsed += dt
-            local t = math.min(elapsed / duration, 1)
-            -- k = 0 dentro do mascote, k = 1 no lugar do hub
-            local k = opening and 1 - (1 - t) ^ 3 or 1 - t ^ 3
-            local bounce = opening and math.sin(t * math.pi) * 0.07 or 0
-            local mascot = center()
-            local direction = home - mascot
-            local at = mascot:Lerp(home, k) + Vector2.new(-direction.Y, direction.X) * math.sin(k * math.pi) * 0.18
-            ghost.Position = UDim2.fromOffset(at.X, at.Y)
-            ghost.Size = UDim2.fromOffset(20 + (size.X - 20) * (k + bounce), 20 + (size.Y - 20) * (k + bounce))
-            ghost.Rotation = (1 - k) * (opening and -25 or 160)
-            ghost.BackgroundTransparency = 0.45 - k * 0.35
-            ghostStroke.Transparency = 0
-
-            if t < 1 then return end
-            connection:Disconnect()
-            ghost.Visible = false
-            busy = false
+        for i, slice in slices do
+            local place = UDim2.fromOffset(corner.X + size.X / 2, corner.Y + height * (i - 0.5))
+            local full = UDim2.fromOffset(size.X, height + 1)
+            local line = slice:FindFirstChild("Line")
+            slice.BackgroundColor3 = Library.Scheme.BackgroundColor
+            line.BackgroundColor3 = Library.Scheme.AccentColor
+            line.BackgroundTransparency = 0
+            slice.BackgroundTransparency = 0
+            slice.Visible = true
             if opening then
-                baseVisibility(true)
-                burst(home - size / 2, "✦", WHITE, 3, 60)
-                burst(home + size / 2, "✦", WHITE, 3, 60)
+                slice.Position = UDim2.fromOffset(mascot.X, mascot.Y)
+                slice.Size = UDim2.fromOffset(8, 8)
+                slice.Rotation = (i % 2 == 0) and 120 or -120
+                tween(slice, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out, (SLICES - i) * 0.025,
+                    { Position = place, Size = full, Rotation = 0 })
             else
-                feel("happy", 1.4, true)
-                pop(11) -- "engoliu" o hub
-                burst(center(), "✦", Color3.fromRGB(255, 225, 110), 5, 70)
+                slice.Position, slice.Size, slice.Rotation = place, full, 0
+                tween(slice, 0.32, Enum.EasingStyle.Back, Enum.EasingDirection.In, (i - 1) * 0.03,
+                    { Position = UDim2.fromOffset(mascot.X, mascot.Y), Size = UDim2.fromOffset(8, 8),
+                      Rotation = (i % 2 == 0) and 180 or -180 })
             end
         end
 
-        step(0)
-        connection = RunService.RenderStepped:Connect(step)
-        Library:GiveSignal(connection)
+        ring(mascot, Library.Scheme.AccentColor, 20, 170, 0.45)
+        feel(opening and "happy" or "surprised", 1.2)
+        pop(opening and 8 or -5)
+
+        local function done()
+            for _, slice in slices do slice.Visible = false end
+            busy = false
+        end
+
+        if not opening then
+            baseVisibility(false)
+            task.delay(0.56, function()
+                if Library.Unloaded then return end
+                done()
+                feel("happy", 1.2, true)
+                pop(11) -- "engoliu" o hub
+                burst(center(), "✦", Color3.fromRGB(255, 225, 110), 5, 70)
+            end)
+            return
+        end
+
+        task.delay(0.49, function()
+            if Library.Unloaded then return end
+            baseVisibility(true)
+            -- as fatias se abrem para os lados, revelando o hub
+            for i, slice in slices do
+                local side = (i % 2 == 0) and 1 or -1
+                local y = corner.Y + height * (i - 0.5)
+                tween(slice, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0,
+                    { Position = UDim2.fromOffset(corner.X + size.X / 2 + side * size.X * 0.35, y),
+                      Size = UDim2.fromOffset(size.X * 0.3, 2), BackgroundTransparency = 1 })
+                tween(slice:FindFirstChild("Line"), 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0,
+                    { BackgroundTransparency = 1 })
+            end
+            task.delay(0.23, done)
+        end)
     end
 
     -- diagnostico: maior travada nos 30 frames depois de abrir/fechar (console F9)
@@ -18384,7 +18475,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             if frames >= 30 then
                 connection:Disconnect()
                 measuring = false
-                print(string.format("[Mascote v3] %s: maior travada %d ms (animacao %s)",
+                print(string.format("[Mascote v4] %s: maior travada %d ms (animacao %s)",
                     opening and "abrir" or "fechar", math.floor(worst * 1000),
                     Library.AnimacaoAbrir and "ligada" or "desligada"))
             end
