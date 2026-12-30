@@ -18712,7 +18712,6 @@ function Library._InstallExtras(api)
     make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
-        if not Library.Falas then return end -- falas desligadas
         bubble.Text, bubble.Visible = text, true
         bubbleTime = duration or 2.2
         api.pop(2)
@@ -18744,6 +18743,27 @@ function Library._InstallExtras(api)
 
     local hat = glyph(body, "", 28, 1, 24, WHITE, 810)
     local glasses = glyph(body, "🕶️", 28, 24, 30, WHITE, 809)
+
+    -- gorro desenhado: cone curvado, barra branca e pompom
+    local gorro = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 810 }, body)
+    local function piece(x, y, w, h, color, z)
+        local frame = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z,
+        }, gorro)
+        make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
+    end
+    local RED, DARK = Color3.fromRGB(220, 38, 52), Color3.fromRGB(165, 22, 40)
+    for i = 0, 16 do -- cone que vai afinando e tombando para o lado
+        local t = i / 16
+        piece(27 + t * t * 17, 3 - t * 22, 36 - t * 26, 8, RED, 811)
+    end
+    for i = 1, 8 do -- ponta caida
+        local t = i / 8
+        piece(44 + t * 8, -19 + t * t * 14, 10 - t * 3, 10 - t * 3, if i > 5 then DARK else RED, 812)
+    end
+    piece(28, 6, 44, 10, WHITE, 813) -- barra
+    piece(53, -3, 13, 13, WHITE, 814) -- pompom
 
     -- ---------- menu: comida e bola ----------
     local function roundButton(text: string)
@@ -18822,9 +18842,9 @@ function Library._InstallExtras(api)
     Library:GiveSignal(api.button.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.Touch
             and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-        local press = api.press()
         task.delay(0.45, function() -- segurar o clique ou o dedo abre o menu
-            if press and api.press() == press and not press.grabbed then
+            local press = api.press() -- lido depois: a ordem dos eventos nao importa
+            if press and press.input == input and not press.grabbed then
                 press.consumed = true
                 openMenu()
             end
@@ -18901,7 +18921,7 @@ function Library._InstallExtras(api)
         end
         bubbleTime -= dt
         bubble.Visible = bubbleTime > 0
-        bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 40))
+        bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 56))
 
         menuTime -= dt
         foodButton.Visible, ballButton.Visible = menuTime > 0, menuTime > 0
@@ -18986,7 +19006,9 @@ function Library._InstallExtras(api)
         -- horario e acessorios
         local now = os.date("*t")
         local night = now.hour >= 19 or now.hour < 6
-        hat.Text = if level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
+        local wearing = level() < 3 and (night or Library.Gorro == true)
+        gorro.Visible = wearing
+        hat.Text = if wearing then "" elseif level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
         glasses.Visible = not night and level() >= 2 and mood == "idle"
 
         -- Ano-Novo
