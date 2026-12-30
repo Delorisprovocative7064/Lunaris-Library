@@ -17959,6 +17959,53 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return true
     end
 
+    -- ---------- tedio: brincadeiras ----------
+    local activity = nil
+    local nextActivity, lastInput, lastGame, yawned = 9, 0, "", false
+
+    local function stopActivity()
+        if activity and activity.name == "hide" and perch then
+            perch = Vector2.new(perch.X, -SIZE / 2 + 4) -- sai do esconderijo
+        end
+        activity = nil
+    end
+
+    local function startActivity(name: string?)
+        local corner, size = hubRect()
+        local games = { "dance", "flip", "juggle", "chase" }
+        if corner then
+            table.insert(games, "hide")
+            table.insert(games, "hide")
+            table.insert(games, "walk")
+        end
+        if not name then
+            repeat name = games[rng:NextInteger(1, #games)] until name ~= lastGame
+        end
+        lastGame = name
+
+        local info = {
+            dance = { 5, "happy" }, flip = { 1.2, "happy" }, juggle = { 5, "happy" },
+            chase = { 6, "curious" }, hide = { 14, "curious" }, walk = { 9, "idle" },
+        }
+        activity = { name = name, start = clock, ends = clock + info[name][1], mood = info[name][2] }
+        mood, moodUntil = activity.mood, activity.ends -- nao conta como interacao
+        if name == "hide" then
+            activity.side = rng:NextInteger(1, 3) -- esquerda, direita ou em cima
+            activity.along = rng:NextNumber(0.25, 0.75)
+        elseif name == "walk" then
+            perch = Vector2.new(SIZE, -SIZE / 2 + 4)
+        elseif name == "chase" then
+            perch, riseTo = nil, nil
+        end
+    end
+
+    local function found()
+        stopActivity()
+        feel("happy", 1.8, true)
+        jump = 14
+        burst(center(), "!", Color3.fromRGB(255, 225, 110), 3, 45)
+    end
+
     -- ---------- fugir quando esta brava ----------
     local escape: Vector2? = nil
     local stamina, tiredUntil, dustTime = 4, 0, 0
@@ -18001,7 +18048,14 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
         local at = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
         pointer = at
+        if mood == "angry" then escape = nil end -- novo toque, nova fuga
         if flee(at) then return end -- brava: nao deixa pegar
+        lastInput = clock
+        if activity and activity.name == "hide" then
+            found()
+            return
+        end
+        stopActivity()
         press = {
             input = input, start = at, offset = center() - at,
             grabbed = false, travel = 0, last = at,
@@ -18018,8 +18072,18 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if not isTouch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
         if isTouch and press and input ~= press.input then return end
         pointer = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
+        lastInput = clock
 
         if not press then
+            if activity and activity.name == "hide" and clock - activity.start > 2
+                and (pointer - center()).Magnitude < 34 then
+                local corner, size = hubRect()
+                local offset = corner and pointer - corner
+                if offset and (offset.X < 0 or offset.Y < 0 or offset.X > size.X or offset.Y > size.Y) then
+                    found()
+                    return
+                end
+            end
             if (pointer - center()).Magnitude < 95 and flee(pointer) then return end
             if hovering then rub(pointer.X) end
             return
@@ -18077,6 +18141,10 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     end))
     Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
         release(false)
+    end))
+
+    Library:GiveSignal(UserInputService.InputBegan:Connect(function()
+        lastInput = clock
     end))
 
     -- ---------- reage ao que acontece no hub ----------
@@ -18145,13 +18213,49 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             flying, velocity = true, Vector2.new(rng:NextNumber(-90, 90), -160)
             feel("surprised", 1.2, true)
         end
-        -- parado com o hub aberto, as vezes ele sobe sozinho
-        if clock > nextClimb then
-            nextClimb = clock + rng:NextNumber(10, 18)
+        -- sono e tedio
+        local sleepAfter = Library.TempoDormir or 30
+        local away = clock - math.max(lastInput, lastActivity)
+        if mood == "sleep" and clock - lastInput < 0.2 then
+            feel("surprised", 1, true) -- acordou assustado
+            jump = 12
+        end
+        if away < 1 then yawned = false end
+        if not yawned and away > sleepAfter - 3 and away < sleepAfter then
+            yawned = true
+            stopActivity()
+            mood, moodUntil = "surprised", clock + 1.5 -- bocejo
+        end
+        if activity and (clock > activity.ends or press or flying or escape or mood ~= activity.mood
+            or ((activity.name == "hide" or activity.name == "walk") and not hubRect())) then
+            stopActivity()
+            nextActivity = clock + rng:NextNumber(5, 10)
+        end
+        if not activity and clock > nextActivity and mood == "idle" and not press and not flying
+            and not landedAt and not riseTo
+            and clock - lastActivity > 7 and away < sleepAfter - 4 then
+            startActivity()
+        end
+        if activity and activity.name == "hide" then
             local corner, size = hubRect()
-            if corner and not perch and not press and not flying and mood == "idle" and clock - lastActivity > 6 then
-                perch = Vector2.new(rng:NextNumber(SIZE, math.max(SIZE, size.X - SIZE)), -SIZE / 2 + 4)
-                riseTo, landedAt = nil, nil
+            if corner then
+                -- some atras da janela e de vez em quando espia pela borda
+                local t = clock - activity.start
+                local peek = t > 2.5 and math.clamp(math.sin((t - 2.5) * 2) * 2, 0, 1) or 0
+                local inside = SIZE / 2 + 6 - peek * (SIZE / 2 + 12)
+                if activity.side == 1 then
+                    perch = Vector2.new(inside, size.Y * activity.along)
+                elseif activity.side == 2 then
+                    perch = Vector2.new(size.X - inside, size.Y * activity.along)
+                else
+                    perch = Vector2.new(size.X * activity.along, inside)
+                end
+            end
+        elseif activity and activity.name == "walk" and perch then
+            local _, size = hubRect()
+            if size then
+                local x = SIZE / 2 + (size.X - SIZE) * (0.5 - 0.5 * math.cos((clock - activity.start) * 0.8))
+                perch = Vector2.new(x, -SIZE / 2 + 4)
             end
         end
 
@@ -18215,6 +18319,14 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 escape, stamina, tiredUntil = nil, 4, clock + 3
                 burst(position, "💦", WHITE, 3, 40)
             end
+        elseif activity and activity.name == "chase" then
+            escape = nil
+            local move = pointer - position
+            climbing = move.Magnitude > 70
+            if climbing then
+                position += move.Unit * math.min(move.Magnitude - 70, 230 * dt)
+            end
+            spin = lerp(spin, climbing and math.clamp(move.X * 0.2, -18, 18) or 0, math.min(1, dt * 7))
         elseif perch then
             escape = nil
             local corner = hubRect()
@@ -18245,7 +18357,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if clock > moodUntil then
             if mood == "dizzy" and anger >= 1 then
                 feel("angry", 8, true)
-            elseif clock - lastActivity > 40 and not hovering then
+            elseif clock - math.max(lastInput, lastActivity) >= (Library.TempoDormir or 30) and not hovering then
                 mood = "sleep"
             else
                 if mood == "angry" then anger = 0 end
@@ -18340,9 +18452,29 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         BodyScale.Scale = 1 + squash * 0.5 + (hovering and 0.08 or 0) + math.sin(clock * 2.2) * 0.02
         Body.Size = UDim2.fromOffset(SIZE * (1 - squash * 0.4), SIZE * (1 + squash * 0.4))
         Body.Position = UDim2.fromOffset(half + shake, half + float - hop)
-        Body.Rotation = spin
+        local game = activity and activity.name
+        local extra = 0
+        if game == "dance" then
+            extra = math.sin(clock * 9) * 22
+            jump = math.max(jump, 7)
+        elseif game == "flip" then
+            extra = 360 * math.clamp((clock - activity.start) / 0.9, 0, 1)
+            jump = math.max(jump, 16)
+        elseif mood == "sleep" then
+            extra = 22 -- deitadinho
+        end
+        if (game == "dance" or game == "juggle") and rng:NextNumber(0, 1) < dt * 2.5 then
+            burst(position - Vector2.new(0, 30), game == "dance" and "♪" or "✦", WHITE, 1, 30)
+        end
+        Body.Rotation = spin + extra
         moon.Position = UDim2.fromOffset(half + math.cos(clock * 1.8) * 37, half + math.sin(clock * 1.8) * 15)
         moon.ZIndex = math.sin(clock * 1.8) > 0 and 807 or 800
+        if game == "juggle" then
+            moon.Position = UDim2.fromOffset(half + math.cos(clock * 6) * 30,
+                half - 24 - math.abs(math.sin(clock * 6)) * 34)
+        end
+        -- escondido fica atras da janela
+        Button.ZIndex = game == "hide" and MainFrame.ZIndex - 1 or 800
         for side = 1, 2 do
             local stride = math.sin(clock * 28 + side * math.pi)
             feet[side].Visible = escape ~= nil or climbing
