@@ -17746,6 +17746,640 @@ getgenv().Library = Library
 -- PATCH FINAL v5: inicializacao apos CreateWindow, botao transparente, logo,
 -- animacao de recolher/abrir e notificacoes empilhadas.
 
+-- ============================================================
+-- MASCOTE BASALT: luazinha viva + animacoes de abrir/fechar
+function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
+    local rng = Random.new()
+    local WHITE = Color3.fromRGB(240, 244, 255)
+    local SIZE = 56
+    local GRAVITY = 1500 -- coloque 0 para ele flutuar como no espaco
+
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do
+            object[key] = value
+        end
+        object.Parent = parent
+        return object
+    end
+
+    local function round(object, radius)
+        make("UICorner", { CornerRadius = radius or UDim.new(1, 0) }, object)
+        return object
+    end
+
+    local function shape(parent, x, y, w, h, color, z)
+        return round(make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h), BackgroundColor3 = color or WHITE,
+            BorderSizePixel = 0, ZIndex = z or 803,
+        }, parent))
+    end
+
+    local function glyph(parent, text, x, y, size, color, z)
+        return make("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
+            Text = text, TextSize = size, TextColor3 = color or WHITE,
+            Font = Enum.Font.GothamBold, ZIndex = z or 806,
+        }, parent)
+    end
+
+    local function lerp(a, b, t)
+        return a + (b - a) * t
+    end
+
+    -- ---------- corpo e rosto ----------
+    local Button = make("ImageButton", {
+        Name = "FloatingToggle", AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(1, -48, 1, -48), Size = UDim2.fromOffset(SIZE, SIZE),
+        BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false,
+        Image = "", ZIndex = 800, Active = true, Selectable = false,
+    }, ScreenGui)
+
+    local Body = shape(Button, SIZE / 2, SIZE / 2, SIZE, SIZE, Color3.new(1, 1, 1), 801)
+    Body.Name = "Body"
+    local BodyScale = make("UIScale", {}, Body)
+    local bodyGradient = make("UIGradient", { Rotation = 55 }, Body)
+    local bodyStroke = make("UIStroke", { Thickness = 2.2, Color = Color3.fromRGB(122, 163, 255) }, Body)
+
+    local eyes, brows, happy, crosses, hearts, blush = {}, {}, {}, {}, {}, {}
+    for side = 1, 2 do
+        local x = side == 1 and 19 or 37
+        eyes[side] = shape(Body, x, 24, 8, 11)
+        shape(eyes[side], 5, 3, 3, 3, Color3.fromRGB(122, 163, 255), 804)
+        brows[side] = shape(Body, x, 14, 11, 3, WHITE, 804)
+        happy[side] = {}
+        for i = 1, 5 do
+            local k = (i - 3) / 2
+            happy[side][i] = shape(Body, x + k * 5, 22 + k * k * 5, 3.5, 3.5)
+        end
+        crosses[side] = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, 24),
+            Size = UDim2.fromOffset(12, 12), BackgroundTransparency = 1, ZIndex = 803,
+        }, Body)
+        shape(crosses[side], 6, 6, 12, 3).Rotation = 45
+        shape(crosses[side], 6, 6, 12, 3).Rotation = -45
+        hearts[side] = glyph(Body, "♥", x, 24, 17, Color3.fromRGB(255, 92, 138))
+        blush[side] = shape(Body, side == 1 and 11 or 45, 34, 9, 5, Color3.fromRGB(255, 110, 150), 802)
+        blush[side].BackgroundTransparency = 1
+    end
+
+    local mouth = {}
+    for i = 1, 9 do
+        mouth[i] = shape(Body, 28, 39, 3.2, 3.2)
+    end
+    local openMouth = shape(Body, 28, 40, 9, 10, Color3.fromRGB(255, 150, 175), 804)
+    local angerMark = glyph(Body, "💢", 50, 6, 18)
+    local moon = shape(Button, SIZE / 2, SIZE / 2, 9, 9, WHITE, 802)
+    make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(122, 163, 255) }, moon)
+
+    Library.FloatingButton = Button
+    Library.FloatingIcon = Body
+    Library.FloatingHint = nil
+
+    -- ---------- estado ----------
+    local mood, moodUntil = "idle", 0
+    local anger = 0
+    local clock, lastActivity = 0, 0
+    local nextBlink, nextParticle = 2, 0
+    local position: Vector2? = nil
+    local velocity = Vector2.zero
+    local flying = false
+    local spin, squash, squashSpeed, jump = 0, 0, 0, 0
+    local pointer = Vector2.zero
+    local press = nil
+    local hovering = false
+    local rubLastX, rubDirection, rubCount, rubTime = nil, 0, 0, 0
+    local face = { curve = 0.5, open = 0, eye = 1, brow = 0, browAlpha = 1 }
+    local colorNow = Color3.fromRGB(32, 55, 128)
+
+    local function burst(at: Vector2, text: string, color: Color3, count: number, reach: number?)
+        for _ = 1, count do
+            local particle = glyph(ScreenGui, text, at.X, at.Y, rng:NextInteger(11, 19), color, 850)
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local distance = rng:NextNumber(0.5, 1) * (reach or 55)
+            local tween = TweenService:Create(particle, TweenInfo.new(rng:NextNumber(0.6, 1), Enum.EasingStyle.Quad), {
+                Position = UDim2.fromOffset(at.X + math.cos(angle) * distance, at.Y + math.sin(angle) * distance - 18),
+                TextTransparency = 1,
+                Rotation = rng:NextInteger(-60, 60),
+            })
+            tween.Completed:Once(function() particle:Destroy() end)
+            tween:Play()
+        end
+    end
+
+    local function ring(at: Vector2, color: Color3, from: number, to: number, duration: number)
+        local circle = shape(ScreenGui, at.X, at.Y, from, from, color, 799)
+        circle.BackgroundTransparency = 1
+        local stroke = make("UIStroke", { Thickness = 5, Color = color }, circle)
+        local info = TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        local tween = TweenService:Create(circle, info, { Size = UDim2.fromOffset(to, to) })
+        TweenService:Create(stroke, info, { Transparency = 1, Thickness = 0 }):Play()
+        tween.Completed:Once(function() circle:Destroy() end)
+        tween:Play()
+    end
+
+    local PRIORITY = { idle = 0, curious = 1, sad = 2, happy = 2, surprised = 2, love = 3, dizzy = 4, angry = 4 }
+
+    local function feel(newMood: string, duration: number, force: boolean?)
+        lastActivity = clock
+        if not force and clock < moodUntil and (PRIORITY[newMood] or 0) < (PRIORITY[mood] or 0) then
+            return
+        end
+        mood, moodUntil = newMood, clock + duration
+    end
+
+    local function pop(strength: number)
+        squashSpeed += strength
+    end
+
+    local function center(): Vector2
+        return position or (ScreenGui.AbsoluteSize - Vector2.new(48, 48))
+    end
+
+    local function pet()
+        if mood == "angry" then
+            anger -= 1
+            if anger > 0 then
+                pop(2)
+                return
+            end
+            anger = 0
+        end
+        feel("love", 2.2, true)
+        burst(center() - Vector2.new(0, 22), "♥", Color3.fromRGB(255, 92, 138), 2, 40)
+        jump = math.max(jump, 5)
+    end
+
+    local function rub(x: number)
+        if rubLastX then
+            local delta = x - rubLastX
+            if math.abs(delta) >= 2 then
+                local direction = math.sign(delta)
+                if direction ~= rubDirection then
+                    if clock - rubTime > 0.7 then rubCount = 0 end
+                    rubCount += 1
+                    rubDirection, rubTime = direction, clock
+                    if rubCount >= 4 then
+                        rubCount = 0
+                        pet()
+                    end
+                end
+                rubLastX = x
+            end
+        else
+            rubLastX = x
+        end
+    end
+
+    -- ---------- mouse e toque ----------
+    Library:GiveSignal(Button.MouseEnter:Connect(function()
+        hovering = true
+        if mood == "sleep" then
+            feel("surprised", 0.8, true)
+            pop(5)
+        end
+    end))
+    Library:GiveSignal(Button.MouseLeave:Connect(function()
+        hovering, rubLastX = false, nil
+    end))
+
+    Library:GiveSignal(Button.InputBegan:Connect(function(input)
+        local kind = input.UserInputType
+        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+        local at = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
+        press = {
+            input = input, start = at, offset = center() - at,
+            grabbed = false, travel = 0, last = at,
+            samples = { { time = os.clock(), at = at } },
+        }
+        rubLastX = nil
+        flying, velocity = false, Vector2.zero
+        lastActivity = clock
+        pop(-3)
+    end))
+
+    Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
+        local isTouch = input.UserInputType == Enum.UserInputType.Touch
+        if not isTouch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+        if isTouch and press and input ~= press.input then return end
+        pointer = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
+
+        if not press then
+            if hovering then rub(pointer.X) end
+            return
+        end
+
+        press.travel += (pointer - press.last).Magnitude
+        press.last = pointer
+        table.insert(press.samples, { time = os.clock(), at = pointer })
+        while #press.samples > 2 and os.clock() - press.samples[1].time > 0.1 do
+            table.remove(press.samples, 1)
+        end
+
+        if not press.grabbed then
+            if (pointer - press.start).Magnitude > 32 then
+                press.grabbed = true
+                feel("surprised", 0.6)
+            else
+                rub(pointer.X) -- no celular, esfregar o dedo faz carinho
+            end
+        end
+    end))
+
+    local function release(canClick: boolean)
+        local current = press
+        press = nil
+        rubLastX = nil
+        if not current then return end
+
+        if current.grabbed then
+            local first, last = current.samples[1], current.samples[#current.samples]
+            local elapsed = math.max(os.clock() - first.time, 1 / 60)
+            velocity = (last.at - first.at) / elapsed
+            if velocity.Magnitude > 2800 then velocity = velocity.Unit * 2800 end
+            flying = true
+            if velocity.Magnitude > 700 then
+                anger += 1
+                feel("surprised", 1, true)
+                burst(center(), "✦", WHITE, 5)
+            end
+        elseif canClick and current.travel < 24 then
+            anger = math.max(0, anger - 0.25)
+            pop(6)
+            Library:Toggle()
+        end
+    end
+
+    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
+        if not press then return end
+        if input == press.input or (press.input.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseButton1) then
+            release(true)
+        end
+    end))
+    Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
+        release(false)
+    end))
+
+    -- ---------- reage ao que acontece no hub ----------
+    local OriginalNotify = Library.Notify
+    if OriginalNotify then
+        Library.Notify = function(...)
+            feel("surprised", 1.2)
+            pop(5)
+            burst(center() - Vector2.new(0, 30), "!", WHITE, 1, 20)
+            return OriginalNotify(...)
+        end
+    end
+
+    local watched = {}
+    local activeTab = Library.ActiveTab
+    local watchTimer = 0
+    local function watch()
+        for _, list in { Library.Toggles, Library.Options } do
+            for _, element in list do
+                local value = element.Value
+                local old = watched[element]
+                if old ~= nil and old ~= value then
+                    if value == true then
+                        feel("happy", 1.4)
+                        jump = 12
+                        burst(center(), "✦", Color3.fromRGB(255, 225, 110), 4)
+                    elseif value == false then
+                        feel("sad", 1.1)
+                    else
+                        feel("curious", 0.8)
+                        pop(2)
+                    end
+                end
+                watched[element] = value
+            end
+        end
+        if Library.ActiveTab ~= activeTab then
+            activeTab = Library.ActiveTab
+            feel("curious", 1)
+            jump = 8
+        end
+    end
+
+    -- ---------- desenho a cada frame ----------
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if Library.Unloaded or not Button.Parent then return end
+        dt = math.min(dt, 1 / 30)
+        clock += dt
+        local screen = ScreenGui.AbsoluteSize
+        if screen.X <= 0 then return end
+        if not position then
+            position = screen - Vector2.new(48, 48)
+        end
+
+        watchTimer += dt
+        if watchTimer > 0.15 then
+            watchTimer = 0
+            watch()
+        end
+
+        -- fisica: segurado ou voando
+        local half = SIZE / 2
+        if press and press.grabbed then
+            local goal = pointer + press.offset
+            local move = goal - position
+            spin = lerp(spin, math.clamp(move.X * 2, -35, 35), math.min(1, dt * 12))
+            position = goal
+            lastActivity = clock
+        elseif flying then
+            velocity += Vector2.new(0, GRAVITY * dt)
+            velocity *= math.exp(-0.7 * dt)
+            position += velocity * dt
+            spin += velocity.X * dt * 0.9
+            local x, y, hit = position.X, position.Y, 0
+            if x < half or x > screen.X - half then
+                x = math.clamp(x, half, screen.X - half)
+                hit = math.abs(velocity.X)
+                velocity = Vector2.new(-velocity.X * 0.68, velocity.Y)
+            end
+            if y < half or y > screen.Y - half then
+                y = math.clamp(y, half, screen.Y - half)
+                hit = math.max(hit, math.abs(velocity.Y))
+                velocity = Vector2.new(velocity.X * 0.85, -velocity.Y * 0.62)
+            end
+            position = Vector2.new(x, y)
+            if hit > 260 then
+                pop(-math.min(hit / 140, 9))
+                burst(position, "✦", WHITE, math.min(math.floor(hit / 250), 6))
+                if hit > 900 then feel("dizzy", 1.6, true) end
+            end
+            local onFloor = GRAVITY == 0 or y >= screen.Y - half - 1
+            if onFloor and velocity.Magnitude < 70 then
+                flying, velocity = false, Vector2.zero
+                spin = (spin + 180) % 360 - 180
+                if anger >= 3 then
+                    anger = 3
+                    feel("angry", 9, true)
+                elseif anger >= 1 then
+                    feel("angry", 2.5, true)
+                end
+            end
+        else
+            spin = lerp(spin, math.sin(clock * 1.6) * 6, math.min(1, dt * 7))
+        end
+        position = Vector2.new(
+            math.clamp(position.X, half, math.max(half, screen.X - half)),
+            math.clamp(position.Y, half, math.max(half, screen.Y - half))
+        )
+
+        -- humor atual
+        if clock > moodUntil then
+            if mood == "dizzy" and anger >= 1 then
+                feel("angry", 3, true)
+            elseif clock - lastActivity > 40 and not hovering then
+                mood = "sleep"
+            else
+                if mood == "angry" then anger = 0 end
+                mood = hovering and "curious" or "idle"
+            end
+        end
+
+        local targets = {
+            idle      = { 0.5, 0, 1, 0, 1, Color3.fromRGB(32, 55, 128) },
+            curious   = { 0.35, 0.25, 1.2, -8, 0, Color3.fromRGB(45, 75, 165) },
+            happy     = { 1, 0.35, 1, 0, 1, Color3.fromRGB(55, 90, 200) },
+            love      = { 1, 0, 1, 0, 1, Color3.fromRGB(150, 60, 130) },
+            sad       = { -0.7, 0, 0.75, -20, 0, Color3.fromRGB(30, 45, 90) },
+            surprised = { 0, 1, 1.35, 0, 1, Color3.fromRGB(70, 80, 190) },
+            dizzy     = { -0.2, 0.45, 1, 0, 1, Color3.fromRGB(65, 110, 100) },
+            angry     = { -1, 0, 0.7, 25, 0, Color3.fromRGB(190, 40, 45) },
+            sleep     = { 0.2, 0.2, 0.08, 0, 1, Color3.fromRGB(22, 34, 78) },
+        }
+        local target = targets[mood]
+        local blend = math.min(1, dt * 11)
+        face.curve = lerp(face.curve, target[1], blend)
+        face.open = lerp(face.open, target[2], blend)
+        face.eye = lerp(face.eye, target[3], blend)
+        face.brow = lerp(face.brow, target[4], blend)
+        face.browAlpha = lerp(face.browAlpha, target[5], blend)
+        colorNow = colorNow:Lerp(target[6], blend * 0.6)
+        bodyGradient.Color = ColorSequence.new(colorNow, colorNow:Lerp(Color3.new(0, 0, 0), 0.6))
+        bodyStroke.Color = colorNow:Lerp(Color3.new(1, 1, 1), 0.45)
+
+        local blink = 1
+        if clock > nextBlink then
+            blink = 0.12
+            if clock > nextBlink + 0.13 then nextBlink = clock + rng:NextNumber(1.8, 4.5) end
+        end
+        local look = pointer - position
+        if look.Magnitude > 0 then
+            look = look.Unit * math.min(look.Magnitude / 50, 3)
+        end
+
+        for side = 1, 2 do
+            local x = side == 1 and 19 or 37
+            eyes[side].Visible = mood ~= "happy" and mood ~= "love" and mood ~= "dizzy"
+            eyes[side].Position = UDim2.fromOffset(x + look.X, 24 + look.Y)
+            eyes[side].Size = UDim2.fromOffset(8, math.max(2, 11 * face.eye * blink))
+            eyes[side]:FindFirstChildWhichIsA("Frame").Visible = face.eye * blink > 0.5
+            for _, dot in happy[side] do dot.Visible = mood == "happy" end
+            crosses[side].Visible = mood == "dizzy"
+            crosses[side].Rotation = clock * 360
+            hearts[side].Visible = mood == "love"
+            hearts[side].TextSize = 17 + math.sin(clock * 10) * 3
+            brows[side].BackgroundTransparency = face.browAlpha
+            brows[side].Rotation = side == 1 and face.brow or -face.brow
+            blush[side].BackgroundTransparency = lerp(blush[side].BackgroundTransparency,
+                (mood == "love" or mood == "happy") and 0.15 or 1, blend)
+        end
+        for i, dot in mouth do
+            local k = (i - 5) / 4
+            dot.Position = UDim2.fromOffset(28 + k * 9, 39 + (1 - k * k) * face.curve * 5 - face.curve * 2)
+            dot.Visible = face.open < 0.6
+        end
+        openMouth.Visible = face.open > 0.15
+        openMouth.Size = UDim2.fromOffset(10 * face.open, 11 * face.open)
+        angerMark.Visible = mood == "angry"
+        angerMark.TextSize = 17 + math.sin(clock * 14) * 4
+
+        -- particulas do humor
+        if clock > nextParticle then
+            nextParticle = clock + 0.45
+            if mood == "angry" then
+                burst(position - Vector2.new(0, 26), "●", Color3.fromRGB(200, 200, 210), 2, 26)
+            elseif mood == "love" then
+                burst(position - Vector2.new(0, 24), "♥", Color3.fromRGB(255, 120, 160), 1, 36)
+            elseif mood == "sleep" then
+                nextParticle = clock + 1.3
+                burst(position + Vector2.new(-14, -28), "z", WHITE, 1, 22)
+            end
+        end
+
+        -- mola de esticar/achatar, pulinho e tremedeira
+        squashSpeed += (-squash * 240 - squashSpeed * 14) * dt
+        squash = math.clamp(squash + squashSpeed * dt, -0.35, 0.35)
+        jump = math.max(0, jump - dt * 30)
+        local hop = math.abs(math.sin(clock * 11)) * jump
+        local shake = mood == "angry" and math.sin(clock * 55) * 2.5 or 0
+        local float = (flying or press) and 0 or math.sin(clock * 2.2) * 2.5
+        BodyScale.Scale = 1 + squash * 0.5 + (hovering and 0.08 or 0) + math.sin(clock * 2.2) * 0.02
+        Body.Size = UDim2.fromOffset(SIZE * (1 - squash * 0.4), SIZE * (1 + squash * 0.4))
+        Body.Position = UDim2.fromOffset(half + shake, half + float - hop)
+        Body.Rotation = spin
+        moon.Position = UDim2.fromOffset(half + math.cos(clock * 1.8) * 37, half + math.sin(clock * 1.8) * 15)
+        moon.ZIndex = math.sin(clock * 1.8) > 0 and 807 or 800
+        Button.Position = UDim2.fromOffset(position.X, position.Y)
+    end))
+
+    -- ---------- abrir e fechar ----------
+    local BaseToggle = Library.Toggle
+    local busy = false
+
+    local function baseVisibility(value: boolean)
+        local animations = Library.Animations
+        local previous = animations.ToggleWindow
+        animations.ToggleWindow = false
+        local ok, problem = pcall(BaseToggle, Library, value)
+        animations.ToggleWindow = previous
+        if not ok then warn(problem) end
+    end
+
+    local function easeOutBack(t)
+        local u = t - 1
+        return 1 + 2.4 * u * u * u + 1.4 * u * u
+    end
+
+    local function warp(opening: boolean)
+        busy = true
+        local home = MainFrame.AbsolutePosition + MainFrame.AbsoluteSize / 2 - ScreenGui.AbsolutePosition
+        local size = MainFrame.AbsoluteSize
+        local oldAnchor, oldPosition, oldParent = MainFrame.AnchorPoint, MainFrame.Position, MainFrame.Parent
+
+        local group = make("CanvasGroup", {
+            Name = "MascotWarp", AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(home.X, home.Y),
+            Size = UDim2.fromOffset(size.X + 24, size.Y + 24),
+            BackgroundTransparency = 1, BorderSizePixel = 0,
+            GroupTransparency = opening and 1 or 0, ZIndex = MainFrame.ZIndex,
+        }, ScreenGui)
+        local groupScale = make("UIScale", { Scale = opening and 0.04 or 1 }, group)
+        MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+        MainFrame.Position = UDim2.fromScale(0.5, 0.5)
+        MainFrame.Parent = group
+
+        local duration = opening and 0.75 or 0.6
+        local elapsed, trail = 0, 0
+        local connection
+
+        ring(center(), Library.Scheme.AccentColor, 20, 190, 0.6)
+        ring(center(), WHITE, 10, 120, 0.45)
+        feel(opening and "happy" or "surprised", 1.2)
+        pop(opening and 8 or -5)
+
+        local function finish()
+            connection:Disconnect()
+            if not MainFrame.Parent then
+                busy = false
+                return
+            end
+            MainFrame.Parent = oldParent
+            MainFrame.AnchorPoint, MainFrame.Position = oldAnchor, oldPosition
+            group:Destroy()
+            busy = false
+
+            if opening then
+                ring(home, Library.Scheme.AccentColor, size.Y * 0.4, size.X * 1.25, 0.55)
+                burst(home - size / 2, "✦", WHITE, 6, 70)
+                burst(home + size / 2, "✦", WHITE, 6, 70)
+                -- brilho passando pela janela
+                local shine = make("Frame", {
+                    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+                    Position = UDim2.fromOffset(home.X - size.X / 2, home.Y - size.Y / 2),
+                    Size = UDim2.fromOffset(size.X, size.Y), ZIndex = 700,
+                }, ScreenGui)
+                round(shine, UDim.new(0, Library.CornerRadius))
+                local gradient = make("UIGradient", {
+                    Rotation = 20, Offset = Vector2.new(-1, 0),
+                    Transparency = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1),
+                        NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(0.6, 1),
+                        NumberSequenceKeypoint.new(1, 1),
+                    }),
+                }, shine)
+                local sweep = TweenService:Create(gradient, TweenInfo.new(0.5), { Offset = Vector2.new(1, 0) })
+                sweep.Completed:Once(function() shine:Destroy() end)
+                sweep:Play()
+            else
+                baseVisibility(false)
+                feel("happy", 1.4, true)
+                pop(11) -- "engoliu" o hub
+                burst(center(), "✦", Color3.fromRGB(255, 225, 110), 9, 75)
+                ring(center(), Library.Scheme.AccentColor, 30, 130, 0.45)
+            end
+        end
+
+        connection = RunService.RenderStepped:Connect(function(dt)
+            elapsed += dt
+            local t = math.min(elapsed / duration, 1)
+            if Library.Unloaded or not MainFrame.Parent then
+                finish()
+                return
+            end
+
+            -- k = 0 dentro do mascote, k = 1 no lugar normal
+            local k, scale
+            if opening then
+                k = 1 - (1 - t) ^ 4
+                scale = math.max(0.04, easeOutBack(t))
+            else
+                local s = math.clamp((t - 0.18) / 0.82, 0, 1)
+                k = 1 - s * s * s
+                scale = t < 0.18 and 1 + math.sin(t / 0.18 * math.pi / 2) * 0.07
+                    or math.max(0.03, 1.07 * k)
+            end
+
+            local mascot = center()
+            local direction = home - mascot
+            local side = Vector2.new(-direction.Y, direction.X)
+            local at = mascot:Lerp(home, k) + side * math.sin(k * math.pi) * 0.22
+            group.Position = UDim2.fromOffset(at.X, at.Y)
+            group.Rotation = (1 - k) * (opening and -28 or 200)
+            group.GroupTransparency = math.clamp(1 - k * 2.2, 0, 1)
+            groupScale.Scale = scale
+
+            trail += dt
+            if trail > 0.04 and t < 0.85 then
+                trail = 0
+                burst(at, "✦", Library.Scheme.AccentColor, 1, 30)
+            end
+
+            if t >= 1 then finish() end
+        end)
+    end
+
+    Library.Toggle = function(self, value)
+        local opening = if typeof(value) == "boolean" then value else not Library.Toggled
+        if busy then return end
+        if opening == Library.Toggled and MainFrame.Visible == opening then return end
+
+        if Library.Animations.Enabled == false or Library.ActiveLoading or not MainFrame.Parent then
+            return BaseToggle(self, value)
+        end
+
+        if opening then
+            baseVisibility(true)
+        end
+        warp(opening)
+    end
+
+    -- animacao de entrada quando o hub ja abre sozinho
+    if Library.Toggled and Library.Animations.Enabled ~= false then
+        task.defer(function()
+            if Library.Toggled and not busy and MainFrame.Parent then
+                warp(true)
+            end
+        end)
+    end
+end
+
 local OriginalCreateWindow = Library.CreateWindow
 
 local function InstallBasaltExtras(Window)
@@ -17754,369 +18388,9 @@ local function InstallBasaltExtras(Window)
     if not ScreenGui or not ScreenGui.Parent or not MainFrame then return end
 
     for _, child in ipairs(ScreenGui:GetChildren()) do
-        if child.Name == "FloatingToggle" or child.Name == "FloatingHint"
+        if child.Name == "FloatingToggle" or child.Name == "FloatingHint" or child.Name == "MascotWarp"
             or child.Name == "BasaltToastHolder" then
             child:Destroy()
-        end
-    end
-
-    local Button = Instance.new("ImageButton")
-    Button.Name = "FloatingToggle"
-    Button.AnchorPoint = Vector2.new(0.5, 0.5)
-    Button.Position = UDim2.new(1, -42, 1, -42)
-    Button.Size = UDim2.fromOffset(44, 44)
-    Button.BackgroundTransparency = 1
-    Button.BorderSizePixel = 0
-    Button.AutoButtonColor = false
-    Button.Image = ""
-    Button.ZIndex = 800
-    Button.Parent = ScreenGui
-
-    local Logo = Instance.new("ImageLabel")
-    Logo.Name = "BasaltLogo"
-    Logo.AnchorPoint = Vector2.new(0.5, 0.5)
-    Logo.Position = UDim2.fromScale(0.5, 0.5)
-    Logo.Size = UDim2.fromScale(1, 1)
-    Logo.BackgroundTransparency = 1
-    Logo.Image = ""
-    Logo.ScaleType = Enum.ScaleType.Fit
-    Logo.ZIndex = 801
-    Logo.Parent = Button
-
-    Library.FloatingButton = Button
-    Library.FloatingIcon = Logo
-    Library.FloatingHint = nil
-
-    task.spawn(function()
-        local ok, asset = pcall(function()
-            local getasset = getcustomasset or getsynasset
-            if not writefile or not getasset then error("Executor sem suporte a assets locais") end
-            local fileName = "BasaltLIB_Logo.png"
-            local data = game:HttpGet("https://raw.githubusercontent.com/richardcastanheiro-dev/Basalt-LIB/main/image.png")
-            writefile(fileName, data)
-            return getasset(fileName)
-        end)
-        if ok and Logo.Parent then
-            Logo.Image = asset
-        elseif Logo.Parent then
-            local fallback = Instance.new("TextLabel")
-            fallback.Name = "LogoFallback"
-            fallback.Size = UDim2.fromScale(1, 1)
-            fallback.BackgroundTransparency = 1
-            fallback.Text = "B"
-            fallback.TextColor3 = Library.Scheme.AccentColor
-            fallback.TextSize = 30
-            fallback.Font = Enum.Font.GothamBold
-            fallback.ZIndex = 802
-            fallback.Parent = Button
-        end
-    end)
-
-    Button.Active = true
-    Button.Selectable = false
-
-    do
-        local function ring(name)
-            local frame = Instance.new("Frame")
-            frame.Name = name
-            frame.AnchorPoint = Vector2.new(0.5, 0.5)
-            frame.Position = UDim2.fromScale(0.5, 0.5)
-            frame.Size = UDim2.fromScale(1.2, 1.2)
-            frame.BackgroundTransparency = 1
-            frame.ZIndex = 799
-            frame.Parent = Button
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(1, 0)
-            corner.Parent = frame
-            local stroke = Instance.new("UIStroke")
-            stroke.Thickness = 2.2
-            stroke.Color = Library.Scheme.AccentColor
-            stroke.Parent = frame
-            Library:AddToRegistry(stroke, { Color = "AccentColor" })
-            return frame, stroke
-        end
-
-        local halo, haloStroke = ring("Halo")
-        local wave, waveStroke = ring("Wave")
-        Library.FX.spin(haloStroke, 240, true)
-
-        local hover, grow = false, 0
-        Library:GiveSignal(Button.MouseEnter:Connect(function() hover = true end))
-        Library:GiveSignal(Button.MouseLeave:Connect(function() hover = false end))
-        Library:GiveSignal(Button.Activated:Connect(function() Library.FX.pop(Button, 0.65) end))
-
-        Library.FX.add(Logo, function(t, dt)
-            grow += ((hover and 0.22 or 0) - grow) * math.min(1, dt * 10)
-            local size = 1 + math.sin(t * 3) * 0.06 + grow
-            Logo.Size = UDim2.fromScale(size, size)
-            Logo.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 2) * 3)
-            Logo.Rotation = math.sin(t * 1.6) * 12
-            halo.Size = UDim2.fromScale(1.2 + grow, 1.2 + grow)
-            local phase = (t * 0.7) % 1
-            wave.Size = UDim2.fromScale(1.2 + phase * 0.8, 1.2 + phase * 0.8)
-            waveStroke.Transparency = 0.2 + phase * 0.8
-        end, true)
-    end
-
-    local dragInput, dragStart, startPosition
-    local moved = false
-    local dragThreshold = 6
-
-    Library:GiveSignal(Button.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then
-            return
-        end
-
-        dragInput = input
-        dragStart = input.Position
-        startPosition = Button.Position
-        moved = false
-    end))
-
-    Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
-        if not dragInput then return end
-
-        local isMouseMove = dragInput.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseMovement
-        local isTouchMove = dragInput.UserInputType == Enum.UserInputType.Touch
-            and input == dragInput
-
-        if not isMouseMove and not isTouchMove then return end
-
-        local delta = input.Position - dragStart
-        if delta.Magnitude > dragThreshold then
-            moved = true
-        end
-
-        if moved then
-            Button.Position = UDim2.new(
-                startPosition.X.Scale, startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
-            )
-        end
-    end))
-
-    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
-        if not dragInput then return end
-
-        local matchingEnd = input == dragInput
-            or (dragInput.UserInputType == Enum.UserInputType.MouseButton1
-                and input.UserInputType == Enum.UserInputType.MouseButton1)
-
-        if not matchingEnd then return end
-
-        local wasMoved = moved
-        dragInput, dragStart, startPosition = nil, nil, nil
-        moved = false
-
-        if not wasMoved then
-            Library:Toggle()
-        end
-    end))
-
-    Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
-        dragInput, dragStart, startPosition = nil, nil, nil
-        moved = false
-    end))
-
-    -- O estado de visibilidade original e mantido; apenas a janela se move.
-    local BaseToggle = Library.Toggle
-    local Busy = false
-    local OpenTweenInfo = TweenInfo.new(1.05, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-    local CloseTweenInfo = TweenInfo.new(0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-
-    local function SetBaseVisibility(value)
-        local animations = Library.Animations
-        local previousToggleAnimation
-
-        if type(animations) == "table" then
-            previousToggleAnimation = animations.ToggleWindow
-            animations.ToggleWindow = false
-        end
-
-        local ok, result = pcall(BaseToggle, Library, value)
-
-        if type(animations) == "table" then
-            animations.ToggleWindow = previousToggleAnimation
-        end
-
-        if not ok then
-            error(result, 0)
-        end
-
-        return result
-    end
-
-    local function captureWindowGeometry()
-        return {
-            Size = MainFrame.Size,
-            Position = MainFrame.Position,
-            AnchorPoint = MainFrame.AnchorPoint,
-            Rotation = MainFrame.Rotation,
-            BackgroundTransparency = MainFrame.BackgroundTransparency,
-            ClipsDescendants = MainFrame.ClipsDescendants,
-            AbsoluteCenter = MainFrame.AbsolutePosition + MainFrame.AbsoluteSize / 2,
-        }
-    end
-
-    local Saved = captureWindowGeometry()
-    local LastWindowSize = Saved.Size
-
-    local function toParentPoint(guiObject, absolutePoint)
-        local parent = guiObject.Parent
-        local origin = Vector2.zero
-
-        if parent and parent:IsA("GuiObject") then
-            origin = parent.AbsolutePosition
-        end
-
-        return absolutePoint - origin
-    end
-
-    local function restoreWindowGeometry(geometry)
-        if not MainFrame.Parent then return end
-
-        geometry = geometry or Saved
-        MainFrame.AnchorPoint = geometry.AnchorPoint
-        MainFrame.Position = geometry.Position
-        MainFrame.Size = geometry.Size
-        MainFrame.Rotation = geometry.Rotation
-        MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-        MainFrame.ClipsDescendants = geometry.ClipsDescendants
-    end
-
-    local function finishAnimation(tween, geometry, hideAfter)
-        tween.Completed:Once(function(playbackState)
-            if playbackState == Enum.PlaybackState.Completed and hideAfter then
-                if MainFrame.Parent then
-                    SetBaseVisibility(false)
-                end
-            end
-
-            if MainFrame.Parent then
-                restoreWindowGeometry(geometry)
-            end
-
-            Busy = false
-        end)
-    end
-
-    Library.Toggle = function(self, Value)
-        local opening
-        if typeof(Value) == "boolean" then
-            opening = Value
-        else
-            opening = not Library.Toggled
-        end
-
-        if Busy then return end
-
-        if not MainFrame.Parent or not Button.Parent then
-            return BaseToggle(self, Value)
-        end
-
-        if opening == Library.Toggled and MainFrame.Visible == opening then
-            return
-        end
-
-        Busy = true
-
-        local geometry = captureWindowGeometry()
-        local buttonCenter = Button.AbsolutePosition + Button.AbsoluteSize / 2
-
-        if opening then
-            local ok, result = pcall(SetBaseVisibility, true)
-            if not ok then
-                Busy = false
-                error(result, 0)
-            end
-
-            if not MainFrame.Parent then
-                Busy = false
-                return
-            end
-
-            local startPoint = toParentPoint(MainFrame, buttonCenter)
-            local targetPoint = toParentPoint(MainFrame, geometry.AbsoluteCenter)
-
-            MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-            MainFrame.Position = UDim2.fromOffset(startPoint.X, startPoint.Y)
-            -- Mantem o tamanho original desde o inicio; somente a posicao e animada.
-            -- Reutiliza exatamente o tamanho preservado no fechamento anterior.
-            geometry.Size = LastWindowSize or geometry.Size
-            MainFrame.Size = geometry.Size
-            MainFrame.Rotation = geometry.Rotation
-            MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-
-            local tween = TweenService:Create(
-                MainFrame,
-                OpenTweenInfo,
-                {
-                    Position = UDim2.fromOffset(targetPoint.X, targetPoint.Y),
-                }
-            )
-
-            tween:Play()
-            finishAnimation(tween, geometry, false)
-        else
-            -- Fechamento é o caminho inverso da abertura: a janela volta inteira
-            -- para o botão, sem encolher nem mudar de tamanho no percurso.
-            local startCenter = geometry.AbsoluteCenter
-            local startPosition = toParentPoint(MainFrame, startCenter)
-
-            MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-            MainFrame.Position = UDim2.fromOffset(startPosition.X, startPosition.Y)
-            MainFrame.Size = geometry.Size
-            MainFrame.Rotation = geometry.Rotation
-            MainFrame.BackgroundTransparency = geometry.BackgroundTransparency
-            MainFrame.ClipsDescendants = false
-
-            local duration = CloseTweenInfo.Time
-            local startedAt = os.clock()
-            local initialButtonLocal = toParentPoint(MainFrame, buttonCenter)
-            LastWindowSize = geometry.Size
-            local connection
-            local completed = false
-
-            local function finishClose()
-                if completed then return end
-                completed = true
-                if connection then
-                    connection:Disconnect()
-                    connection = nil
-                end
-                if MainFrame.Parent then
-                    LastWindowSize = MainFrame.Size
-                    SetBaseVisibility(false)
-                    restoreWindowGeometry(geometry)
-                end
-                Busy = false
-            end
-
-            connection = RunService.RenderStepped:Connect(function()
-                if not MainFrame.Parent or not Button.Parent then
-                    finishClose()
-                    return
-                end
-
-                local alpha = math.clamp((os.clock() - startedAt) / duration, 0, 1)
-                local eased = 1 - (1 - alpha) ^ 5
-                local liveButtonCenter = Button.AbsolutePosition + Button.AbsoluteSize / 2
-                local liveButtonLocal = toParentPoint(MainFrame, liveButtonCenter)
-
-                -- A janela acompanha 100% do deslocamento do botão; a distância
-                -- restante até ele diminui suavemente durante o fechamento.
-                local remaining = 1 - eased
-                local x = liveButtonLocal.X + (startPosition.X - initialButtonLocal.X) * remaining
-                local y = liveButtonLocal.Y + (startPosition.Y - initialButtonLocal.Y) * remaining
-
-                MainFrame.Position = UDim2.fromOffset(x, y)
-
-                if alpha >= 1 then
-                    finishClose()
-                end
-            end)
         end
     end
 
@@ -18231,6 +18505,8 @@ local function InstallBasaltExtras(Window)
     end
 
     Library.BasaltToastHolder = ToastHolder
+
+    Library._InstallMascot(ScreenGui, MainFrame)
 end
 
 Library.CreateWindow = function(self, WindowInfo)
