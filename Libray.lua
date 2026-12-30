@@ -18779,6 +18779,8 @@ function Library._InstallExtras(api)
         return button
     end
     local foodButton, ballButton = roundButton("🍪"), roundButton("⚽")
+    local gearButton = roundButton("⚙️")
+    Library._MascotGear = gearButton
     local menuTime = 0
 
     local cookie = glyph(screenGui, "🍪", 0, 0, 28, WHITE, 840)
@@ -18927,9 +18929,14 @@ function Library._InstallExtras(api)
         bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 56))
 
         menuTime -= dt
-        foodButton.Visible, ballButton.Visible = menuTime > 0, menuTime > 0
-        foodButton.Position = UDim2.fromOffset(math.clamp(at.X - 46, 20, screen.X - 20), math.max(20, at.Y - 20))
-        ballButton.Position = UDim2.fromOffset(math.clamp(at.X + 46, 20, screen.X - 20), math.max(20, at.Y - 20))
+        local open = menuTime > 0
+        foodButton.Visible, ballButton.Visible, gearButton.Visible = open, open, open
+        if open then bubble.Visible = false end
+        -- os tres botoes em arco: em cima do bicho (ou embaixo, se ele estiver no topo)
+        local side = if at.Y > 100 then -1 else 1
+        foodButton.Position = UDim2.fromOffset(math.clamp(at.X - 46, 20, screen.X - 20), at.Y + side * 36)
+        gearButton.Position = UDim2.fromOffset(math.clamp(at.X, 20, screen.X - 20), at.Y + side * 62)
+        ballButton.Position = UDim2.fromOffset(math.clamp(at.X + 46, 20, screen.X - 20), at.Y + side * 36)
 
         hunger += dt
         if hunger > 240 then
@@ -19608,7 +19615,7 @@ function Library._InstallWardrobe()
     local autoHat = layer(Body, 810)
     local gorro
     for _, child in Body:GetChildren() do
-        if child ~= autoHat and child.ZIndex == 810 then
+        if child ~= autoHat and child:IsA("GuiObject") and child.ZIndex == 810 then
             if child:IsA("Frame") then gorro = child end
             child.Parent = autoHat
         end
@@ -19835,14 +19842,7 @@ function Library._InstallWardrobe()
     Library:GiveSignal(close.Activated:Connect(function() panel.Visible = false end))
 
     -- ---------- engrenagem no menu de segurar ----------
-    local food
-    for _, child in ScreenGui:GetChildren() do
-        if child:IsA("TextButton") and child.Text == "🍪" then food = child end
-    end
-    local gear = button(ScreenGui, "⚙️", 870)
-    gear.AnchorPoint, gear.Size = Vector2.new(0.5, 0.5), UDim2.fromOffset(36, 36)
-    gear.TextSize, gear.Visible = 21, false
-    gear:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+    local gear = Library._MascotGear
 
     local function center()
         return Button.AbsolutePosition - ScreenGui.AbsolutePosition + Button.AbsoluteSize / 2
@@ -19870,10 +19870,6 @@ function Library._InstallWardrobe()
 
     Library:GiveSignal(RunService.RenderStepped:Connect(function()
         if Library.Unloaded or not Button.Parent then return end
-
-        gear.Visible = food ~= nil and food.Visible
-        local at = center()
-        gear.Position = UDim2.fromOffset(at.X, if at.Y > 100 then at.Y - 66 else at.Y + 62)
 
         if cape and cape.Parent then
             cape.Position, cape.Size, cape.Rotation = Body.Position, Body.Size, Body.Rotation
