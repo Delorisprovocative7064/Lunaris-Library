@@ -18816,14 +18816,13 @@ function Library._InstallExtras(api)
     end))
 
     local function openMenu()
-        menuTime = 4
+        menuTime = 5
     end
-    Library:GiveSignal(api.button.MouseEnter:Connect(openMenu))
     Library:GiveSignal(api.button.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.Touch
             and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
         local press = api.press()
-        task.delay(0.55, function() -- segurar abre o menu (celular)
+        task.delay(0.45, function() -- segurar o clique ou o dedo abre o menu
             if press and api.press() == press and not press.grabbed then
                 press.consumed = true
                 openMenu()
