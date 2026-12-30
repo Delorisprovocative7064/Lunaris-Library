@@ -18712,6 +18712,7 @@ function Library._InstallExtras(api)
     make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
+        if not Library.Falas then return end -- falas desligadas
         bubble.Text, bubble.Visible = text, true
         bubbleTime = duration or 2.2
         api.pop(2)
@@ -18803,7 +18804,7 @@ function Library._InstallExtras(api)
         kicks += 1
         ballVelocity = Vector2.new(rng:NextNumber(-150, 150), -460)
         burst(ballPosition, "✦", WHITE, 3, 35)
-        say(kicks .. "!", 1)
+        burst(ballPosition - Vector2.new(0, 30), tostring(kicks), GOLD, 1, 20) -- contador
     end))
 
     Library:GiveSignal(star.Activated:Connect(function()
@@ -18985,7 +18986,7 @@ function Library._InstallExtras(api)
         -- horario e acessorios
         local now = os.date("*t")
         local night = now.hour >= 19 or now.hour < 6
-        hat.Text = if level() >= 3 then "👑" elseif night then "🎅" elseif level() >= 1 then "🧢" else ""
+        hat.Text = if level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
         glasses.Visible = not night and level() >= 2 and mood == "idle"
 
         -- Ano-Novo
