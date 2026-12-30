@@ -18712,6 +18712,7 @@ function Library._InstallExtras(api)
     make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
+        if not Library.Falas then return end -- falas desligadas
         bubble.Text, bubble.Visible = text, true
         bubbleTime = duration or 2.2
         api.pop(2)
