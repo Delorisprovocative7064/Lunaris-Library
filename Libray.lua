@@ -18762,8 +18762,8 @@ function Library._InstallExtras(api)
     local hunger = 0
 
     local ball = roundButton("⚽")
-    ball.BackgroundTransparency, ball.TextSize = 1, 34
-    ball.Size = UDim2.fromOffset(48, 48)
+    ball.BackgroundTransparency, ball.TextSize = 1, 46
+    ball.Size = UDim2.fromOffset(60, 60)
     local ballPosition, ballVelocity, kicks = nil, Vector2.zero, 0
 
     local star = roundButton("⭐")
@@ -18788,16 +18788,20 @@ function Library._InstallExtras(api)
 
     Library:GiveSignal(ballButton.Activated:Connect(function()
         menuTime = 0
+        if ballPosition and kicks == 0 then -- apertar de novo guarda a bola
+            ballPosition = nil
+            return
+        end
         local screen = screenGui.AbsoluteSize
-        ballPosition = Vector2.new(math.clamp(api.center().X, 80, screen.X - 80), screen.Y * 0.3)
+        ballPosition = Vector2.new(math.clamp(api.center().X, 80, screen.X - 80), screen.Y * 0.45)
         ballVelocity, kicks = Vector2.zero, 0
-        say("toca na bola! recorde: " .. record, 3)
+        say("toca na bola pra começar! recorde: " .. record, 4)
     end))
 
     Library:GiveSignal(ball.Activated:Connect(function()
         if not ballPosition then return end
         kicks += 1
-        ballVelocity = Vector2.new(rng:NextNumber(-220, 220), -620)
+        ballVelocity = Vector2.new(rng:NextNumber(-150, 150), -460)
         burst(ballPosition, "✦", WHITE, 3, 35)
         say(kicks .. "!", 1)
     end))
@@ -18913,7 +18917,9 @@ function Library._InstallExtras(api)
         -- embaixadinhas
         ball.Visible = ballPosition ~= nil
         if ballPosition then
-            ballVelocity += Vector2.new(0, 900 * dt)
+            if kicks > 0 then -- so cai depois do primeiro toque
+                ballVelocity += Vector2.new(0, 520 * dt)
+            end
             ballPosition += ballVelocity * dt
             if ballPosition.X < 24 or ballPosition.X > screen.X - 24 then
                 ballVelocity = Vector2.new(-ballVelocity.X, ballVelocity.Y)
