@@ -19475,6 +19475,276 @@ end
 -- ============================================================
 -- GUARDA-ROUPA DO MASCOTE
 -- Cole este bloco no seu arquivo, logo ACIMA da ultima linha "return Library"
+-- ============================================================
+-- HOLOGRAMA: uma pessoa que te segue voando e conversa (tecla F)
+function Library._InstallHologram(ScreenGui, getColor)
+    local rng = Random.new()
+    local player = Library.LocalPlayer
+    local rgb = Color3.fromRGB
+    local WHITE = Color3.new(1, 1, 1)
+
+    local model, highlight = nil, nil
+    local parts = {}
+    local position, stayAt = nil, nil
+    local yaw, clock, waveUntil, danceUntil, sayUntil = 0, 0, 0, 0, 0
+
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do
+            object[key] = value
+        end
+        object.Parent = parent
+        return object
+    end
+    local function gui(class, props)
+        local object = make(class, props, ScreenGui)
+        make("UICorner", { CornerRadius = UDim.new(0, 8) }, object)
+        return object
+    end
+
+    -- ---------- balao, aviso [F] e janela de conversa ----------
+    local bubble = gui("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(220, 46), Visible = false,
+        BackgroundColor3 = rgb(15, 25, 45), BackgroundTransparency = 0.15, BorderSizePixel = 0,
+        TextColor3 = rgb(200, 245, 255), TextSize = 14, TextWrapped = true, Text = "",
+        Font = Enum.Font.GothamBold, ZIndex = 865,
+    })
+    local prompt = gui("TextButton", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(100, 30), Visible = false,
+        BackgroundColor3 = rgb(15, 25, 45), BorderSizePixel = 0, TextColor3 = WHITE,
+        TextSize = 14, Text = "[F] Falar", Font = Enum.Font.GothamBold, ZIndex = 864,
+    })
+    local chat = gui("Frame", {
+        AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90),
+        Size = UDim2.fromOffset(320, 188), Visible = false, Active = true,
+        BackgroundColor3 = rgb(15, 25, 45), BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 875,
+    })
+    local function chatButton(text, x, y, w)
+        local button = make("TextButton", {
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 30), Text = text,
+            BackgroundColor3 = rgb(35, 65, 100), BorderSizePixel = 0, TextColor3 = WHITE,
+            TextSize = 13, Font = Enum.Font.GothamBold, ZIndex = 876,
+        }, chat)
+        make("UICorner", { CornerRadius = UDim.new(0, 7) }, button)
+        return button
+    end
+
+    local function say(text, duration)
+        bubble.Text = text
+        sayUntil = clock + (duration or 4)
+    end
+
+    local jokes = {
+        "Por que o livro de matemática ficou triste? Tinha muitos problemas.",
+        "O que o zero disse pro oito? Belo cinto!",
+        "Por que o computador foi ao médico? Pegou um vírus.",
+    }
+
+    local follow -- botao que alterna seguir/ficar
+    local function setStay(stay)
+        stayAt = if stay then position else nil
+        follow.Text = if stay then "Me segue" else "Fica aqui"
+        say(if stay then "Beleza, fico te esperando aqui." else "Tô indo atrás de você!")
+    end
+
+    -- respostas simples por palavra-chave (nao e uma IA)
+    local function answer(message)
+        local text = string.lower(message)
+        local function has(...)
+            for _, word in { ... } do
+                if string.find(text, word, 1, true) then return true end
+            end
+            return false
+        end
+        if has("piada") then
+            say(jokes[rng:NextInteger(1, #jokes)], 6)
+        elseif has("hora") then
+            say("Agora são " .. os.date("%H:%M") .. ".")
+        elseif has("danç", "danc") then
+            danceUntil = clock + 5
+            say("Olha esse passo!")
+        elseif has("fica", "espera", "para") then
+            setStay(true)
+        elseif has("segue", "vem") then
+            setStay(false)
+        elseif has("nome", "quem") then
+            say("Sou o holograma do Basalt, seu parceiro.")
+        elseif has("menu", "hub") then
+            say("Pronto!")
+            Library:Toggle()
+        elseif has("tchau", "flw", "falou") then
+            say("Até mais!", 2)
+            chat.Visible = false
+        elseif has("oi", "ola", "olá", "eae", "salve") then
+            waveUntil = clock + 3
+            say("Oi, " .. player.DisplayName .. "! Tudo certo?")
+        else
+            say("Não entendi. Tenta: piada, horas, dança, fica, segue ou menu.", 5)
+        end
+    end
+
+    local box = make("TextBox", {
+        Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(260, 32), Text = "",
+        PlaceholderText = "Fala comigo... (Enter envia)", ClearTextOnFocus = false,
+        BackgroundColor3 = rgb(25, 40, 65), BorderSizePixel = 0, TextColor3 = WHITE,
+        TextSize = 13, Font = Enum.Font.Gotham, ZIndex = 876,
+    }, chat)
+    make("UICorner", { CornerRadius = UDim.new(0, 7) }, box)
+
+    local close = chatButton("X", 278, 11, 32)
+    close.Modal = true -- libera o mouse enquanto a conversa esta aberta
+    local hello = chatButton("Oi!", 10, 52, 145)
+    local joke = chatButton("Conta uma piada", 165, 52, 145)
+    local hours = chatButton("Que horas são?", 10, 90, 145)
+    local dance = chatButton("Dança", 165, 90, 145)
+    follow = chatButton("Fica aqui", 10, 128, 145)
+    local menu = chatButton("Abre o menu", 165, 128, 145)
+
+    for button, message in { [hello] = "oi", [joke] = "piada", [hours] = "hora", [dance] = "dança", [menu] = "menu" } do
+        Library:GiveSignal(button.Activated:Connect(function() answer(message) end))
+    end
+    Library:GiveSignal(follow.Activated:Connect(function() setStay(stayAt == nil) end))
+    Library:GiveSignal(close.Activated:Connect(function() chat.Visible = false end))
+    Library:GiveSignal(box.FocusLost:Connect(function(enter)
+        if enter and box.Text ~= "" then
+            answer(box.Text)
+            box.Text = ""
+        end
+    end))
+
+    local function talk()
+        chat.Visible = not chat.Visible
+        if chat.Visible then
+            waveUntil = clock + 2
+            say("Oi! Pode falar.")
+        end
+    end
+    Library:GiveSignal(prompt.Activated:Connect(talk))
+    Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+        if input.KeyCode ~= (Library.TeclaHolograma or Enum.KeyCode.F) or UserInputService:GetFocusedTextBox() then return end
+        if model and (prompt.Visible or chat.Visible) then talk() end
+    end))
+
+    -- ---------- corpo ----------
+    local function part(name, size, shape, transparency)
+        local object = make("Part", {
+            Name = name, Size = size, Anchored = true, CanCollide = false, CanQuery = false,
+            CanTouch = false, CastShadow = false, Material = Enum.Material.Neon,
+            Transparency = transparency or 0.5,
+        }, model)
+        if shape then object.Shape = shape end
+        parts[name] = object
+        return object
+    end
+
+    local function destroy()
+        if model then model:Destroy() end
+        if highlight then highlight:Destroy() end
+        model, highlight, position, stayAt = nil, nil, nil, nil
+        parts = {}
+        bubble.Visible, prompt.Visible, chat.Visible = false, false, false
+    end
+
+    local function build()
+        model = make("Model", { Name = "BasaltHologram" }, workspace.CurrentCamera)
+        part("torso", Vector3.new(1.7, 1.9, 0.9))
+        part("head", Vector3.new(1.4, 1.4, 1.4), Enum.PartType.Ball, 0.4)
+        for _, name in { "armL", "armR" } do part(name, Vector3.new(0.6, 1.9, 0.6)) end
+        for _, name in { "legL", "legR" } do part(name, Vector3.new(0.7, 1.8, 0.7), nil, 0.6) end
+        for _, name in { "eyeL", "eyeR" } do part(name, Vector3.new(0.18, 0.26, 0.1), nil, 0).Color = WHITE end
+        part("mouth", Vector3.new(0.5, 0.08, 0.1), nil, 0).Color = WHITE
+        part("ring", Vector3.new(0.08, 2.6, 2.6), Enum.PartType.Cylinder, 0.65)
+        part("scan", Vector3.new(0.04, 2.8, 2.8), Enum.PartType.Cylinder, 0.85)
+        highlight = make("Highlight", { Adornee = model, FillTransparency = 1,
+            DepthMode = Enum.HighlightDepthMode.Occluded }, model)
+        follow.Text = "Fica aqui"
+        say("Modo holograma ligado! Chega perto e aperta F.", 5)
+    end
+
+    -- ---------- voo e animacao ----------
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if not model or Library.Unloaded then return end
+        if not model.Parent then -- o jogo apagou: recria
+            destroy()
+            build()
+        end
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        clock += dt
+
+        local goal = stayAt or (root.CFrame * CFrame.new(3.5, 1.8, 3.5)).Position
+        if not position or (not stayAt and (goal - position).Magnitude > 120) then position = goal end
+        local move = (goal - position) * (1 - math.exp(-dt * 3.5))
+        position += move
+        local speed = move.Magnitude / math.max(dt, 1 / 240)
+
+        local look = if speed > 4 then move else root.Position - position
+        if Vector3.new(look.X, 0, look.Z).Magnitude > 0.01 then
+            local target = math.atan2(-look.X, -look.Z)
+            yaw += math.atan2(math.sin(target - yaw), math.cos(target - yaw)) * math.min(1, dt * 8)
+        end
+
+        local dancing = clock < danceUntil
+        local lean = math.clamp(speed / 40, 0, 1) * 0.7 -- inclina quando voa rapido
+        local base = CFrame.new(position + Vector3.new(0, math.sin(clock * 2.2) * 0.35, 0))
+            * CFrame.Angles(0, yaw + (if dancing then clock * 7 else 0), 0)
+            * CFrame.Angles(-lean, 0, if dancing then math.sin(clock * 9) * 0.25 else 0)
+
+        local function arm(side, angleX, angleZ)
+            return base * CFrame.new(side * 1.2, 0.8, 0) * CFrame.Angles(angleX, 0, side * angleZ)
+                * CFrame.new(0, -0.8, 0)
+        end
+        local rightX, rightZ, leftZ = -lean * 0.8, 0.15, 0.15
+        if clock < waveUntil then rightZ = 2.5 + math.sin(clock * 10) * 0.35 end
+        if dancing then rightZ, leftZ = 1.8 + math.sin(clock * 9), 1.8 - math.sin(clock * 9) end
+
+        parts.torso.CFrame = base
+        parts.head.CFrame = base * CFrame.new(0, 1.7, 0)
+        parts.armL.CFrame = arm(-1, -lean * 0.8, leftZ)
+        parts.armR.CFrame = arm(1, rightX, rightZ)
+        parts.legL.CFrame = base * CFrame.new(-0.42, -1.85, 0.1) * CFrame.Angles(-0.15 - math.sin(clock * 2) * 0.08, 0, 0)
+        parts.legR.CFrame = base * CFrame.new(0.42, -1.85, 0.1) * CFrame.Angles(-0.3 + math.sin(clock * 2) * 0.08, 0, 0)
+        parts.eyeL.CFrame = base * CFrame.new(-0.24, 1.82, -0.7)
+        parts.eyeR.CFrame = base * CFrame.new(0.24, 1.82, -0.7)
+        parts.mouth.CFrame = base * CFrame.new(0, 1.42, -0.66)
+        local talking = clock < sayUntil
+        parts.mouth.Size = Vector3.new(0.45, if talking then 0.08 + math.abs(math.sin(clock * 14)) * 0.18 else 0.08, 0.1)
+        local flat = CFrame.Angles(0, 0, math.pi / 2)
+        parts.ring.CFrame = base * CFrame.new(0, -3.3, 0) * flat
+        parts.scan.CFrame = base * CFrame.new(0, -0.6 + math.sin(clock * 1.7) * 2.6, 0) * flat
+
+        -- cor e falha de holograma
+        local color = getColor():Lerp(rgb(80, 220, 255), 0.55)
+        local flicker = if rng:NextNumber() < 0.02 then 0.25 else 0
+        for name, object in parts do
+            if name ~= "eyeL" and name ~= "eyeR" and name ~= "mouth" then
+                object.Color = color
+                object.LocalTransparencyModifier = flicker
+            end
+        end
+        highlight.OutlineColor = color:Lerp(WHITE, 0.4)
+
+        -- balao e aviso acompanham a cabeca na tela
+        local camera = workspace.CurrentCamera
+        local point, visible = camera:WorldToScreenPoint(parts.head.Position + Vector3.new(0, 1.4, 0))
+        bubble.Visible = visible and talking
+        bubble.Position = UDim2.fromOffset(point.X, point.Y)
+        prompt.Visible = visible and not chat.Visible and (root.Position - position).Magnitude < 14
+        prompt.Position = UDim2.fromOffset(point.X, point.Y + 26 + (if talking then 8 else 0))
+    end))
+
+    Library:OnUnload(destroy)
+
+    return function(enabled)
+        if enabled and not model then
+            build()
+        elseif not enabled then
+            destroy()
+        end
+    end
+end
+
 function Library._InstallWardrobe()
     local ScreenGui, Button, Body = Library.ScreenGui, Library.FloatingButton, Library.FloatingIcon
     if not ScreenGui or not Button or not Body then return end
@@ -19847,7 +20117,20 @@ function Library._InstallWardrobe()
     restore.TextSize = 22
     Library:MakeDraggable(restore, restore, true)
 
+    local hologram = Library._InstallHologram(ScreenGui, function()
+        if style.cor == "Arco-iris" then return Color3.fromHSV((os.clock() * 0.12) % 1, 0.75, 0.9) end
+        return find(COLORS, style.cor)[2]
+    end)
+    order += 1
+    local holoButton = button(scroll, "👤 Modo holograma")
+    holoButton.Size, holoButton.LayoutOrder = UDim2.new(1, -6, 0, 30), order
+    holoButton.BackgroundColor3 = rgb(25, 110, 150)
+
     local function setMascot(shown)
+        if shown then
+            style.holo = "Nao"
+            hologram(false)
+        end
         style.mascote = if shown then "Sim" else "Nao"
         Library.MascoteEscondido = not shown
         Button.Visible = shown
@@ -19879,9 +20162,21 @@ function Library._InstallWardrobe()
         Library:Toggle()
     end))
     Library:GiveSignal(remove.Activated:Connect(function()
+        style.holo = "Nao"
+        hologram(false)
         setMascot(false)
         save()
     end))
+    Library:GiveSignal(holoButton.Activated:Connect(function()
+        style.holo = "Sim"
+        setMascot(false)
+        hologram(true)
+        save()
+    end))
+    if style.holo == "Sim" then
+        setMascot(false)
+        hologram(true)
+    end
 
     Library:GiveSignal(random.Activated:Connect(function()
         for key, list in { cor = COLORS, roupa = CLOTHES, oculos = GLASSES, chapeu = HATS, extra = EXTRAS } do
