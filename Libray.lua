@@ -21238,14 +21238,22 @@ function Library._InstallEmotes()
 			local s = sin(t * 2.5)
 			return { RA = r(0, 0, 90), LA = r(0, 0, -90), R = r(-15, s * 30, s * 20) }
 		end },
+		{ "Agachado", "🔥", "Fire/3D/fire_3d", function(t)
+			local s = sin(t * pi)
+			local a, b = max(s, 0), max(-s, 0) -- um braco de cada vez cruza na frente do rosto
+			local tremor = sin(t * pi * 4) * 8
+			return { RA = r(40 + 85 * a + tremor * a, 0, 12 - 60 * a), LA = r(40 + 85 * b + tremor * b, 0, -12 + 60 * b),
+				RL = r(65, 0, 8), LL = r(30, 0, -8), N = r(25, s * 12, -s * 8),
+				R = r(-35, s * 12, s * 9, s * 0.25, -0.45 + abs(sin(t * pi * 2)) * 0.2, 0) }
+		end },
 	}
 
 	local key, open, editing, selected, muted = Enum.KeyCode.G, false, false, 1, false
 	local current, started, beat, target, pose = nil, 0, -1, {}, {}
-	local slots = { 1, 2, 3, 4, 5, 6, 7, 8 }
+	local slots = { 1, 2, 3, 4, 5, 6, 7, 17 }
 	pcall(function()
 		local i = 0
-		for n in readfile("BasaltEmotes.txt"):gmatch("%d+") do
+		for n in readfile("BasaltEmotes2.txt"):gmatch("%d+") do
 			i += 1
 			if i <= 8 and ALL[tonumber(n)] then slots[i] = tonumber(n) end
 		end
@@ -21499,7 +21507,7 @@ function Library._InstallEmotes()
 	local pencil = button({ Position = UDim2.fromOffset(137, 372), Size = UDim2.fromOffset(46, 46),
 		Text = "✏️", TextSize = 24 }, holder)
 	local picker = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(280, 300), BackgroundColor3 = rgb(18, 20, 40), Visible = false, ZIndex = 895 }, gui)
+		Size = UDim2.fromOffset(280, 360), BackgroundColor3 = rgb(18, 20, 40), Visible = false, ZIndex = 895 }, gui)
 	round(picker, UDim.new(0, 18))
 	make("UIStroke", { Color = rgb(122, 163, 255), Thickness = 2 }, picker)
 	local pickScale = make("UIScale", { Scale = 0 }, picker)
@@ -21530,7 +21538,7 @@ function Library._InstallEmotes()
 			local x = p.X + (if p.X > screen.X / 2 then -305 else 305)
 			picker.Position = UDim2.fromOffset(math.clamp(x, 140, max(140, screen.X - 140)), screen.Y / 2)
 		end
-		pop(picker, on, math.min(1, (gui.AbsoluteSize.Y - 10) / 300))
+		pop(picker, on, math.min(1, (gui.AbsoluteSize.Y - 10) / 360))
 	end
 
 	for n, e in ALL do
@@ -21551,7 +21559,7 @@ function Library._InstallEmotes()
 				sound("troca")
 			end)
 			out:Play()
-			pcall(writefile, "BasaltEmotes.txt", table.concat(slots, ","))
+			pcall(writefile, "BasaltEmotes2.txt", table.concat(slots, ","))
 		end)
 	end
 	for i, b in tiles do
