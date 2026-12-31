@@ -21175,66 +21175,66 @@ function Library._InstallEmotes()
 
 	-- nome, emoji, imagem 3D (Fluent Emoji), notas, pose
 	local ALL = {
-		{ "Faz o L", "🤟", "Love-you gesture/Default/3D/love-you_gesture_3d_default", { 1, 1.2, 1.5, 1.2 }, function(t)
+		{ "Faz o L", "🤟", "Love-you gesture/Default/3D/love-you_gesture_3d_default", function(t)
 			local s = sin(t * 9)
 			return { RA = r(155, 0, -35), LA = r(20, 0, -35 - s * 25), RL = r(0, 0, max(s, 0) * 55),
 				LL = r(0, 0, math.min(s, 0) * 55), N = r(0, 0, s * 8), R = r(0, s * 12, 0, s * 0.3, abs(s) * 0.5, 0) }
 		end },
-		{ "Dab", "😎", "Smiling face with sunglasses/3D/smiling_face_with_sunglasses_3d", { 0.8, 0.8, 1.6, 1 }, function(t)
+		{ "Dab", "😎", "Smiling face with sunglasses/3D/smiling_face_with_sunglasses_3d", function(t)
 			local b = sin(t * 4) * 5
 			return { RA = r(0, 0, 125 + b), LA = r(115 + b, 0, 55), N = r(-25, 0, -20), R = r(0, -10, -8) }
 		end },
-		{ "Acenar", "👋", "Waving hand/Default/3D/waving_hand_3d_default", { 1.5, 1.8 }, function(t)
+		{ "Acenar", "👋", "Waving hand/Default/3D/waving_hand_3d_default", function(t)
 			return { RA = r(0, 0, 150 + sin(t * 10) * 25), N = r(0, 0, sin(t * 5) * 8) }
 		end },
-		{ "Palmas", "👏", "Clapping hands/Default/3D/clapping_hands_3d_default", { 2 }, function(t)
+		{ "Palmas", "👏", "Clapping hands/Default/3D/clapping_hands_3d_default", function(t)
 			local c = abs(sin(t * 8)) * 28
 			return { RA = r(95, 0, -c), LA = r(95, 0, c), R = hop(abs(sin(t * 8)) * 0.1) }
 		end },
-		{ "Dançar", "🕺", "Man dancing/Default/3D/man_dancing_3d_default", { 1, 1.5, 1.2, 1.8 }, function(t)
+		{ "Dançar", "🕺", "Man dancing/Default/3D/man_dancing_3d_default", function(t)
 			local s = sin(t * 7)
 			return { RA = r(s * 60, 0, 90 + s * 50), LA = r(-s * 60, 0, -90 + s * 50), RL = r(s * 25),
 				LL = r(-s * 25), N = r(s * 10), R = r(0, s * 30, s * 8, s * 0.5, abs(s) * 0.4, 0) }
 		end },
-		{ "Polichinelo", "🤸", "Person cartwheeling/Default/3D/person_cartwheeling_3d_default", { 1, 1.6 }, function(t)
+		{ "Polichinelo", "🤸", "Person cartwheeling/Default/3D/person_cartwheeling_3d_default", function(t)
 			local a = (1 - math.cos(t * 9)) / 2
 			return { RA = r(0, 0, 165 * a), LA = r(0, 0, -165 * a), RL = r(0, 0, 30 * a),
 				LL = r(0, 0, -30 * a), R = hop(abs(sin(t * 9)) * 0.8) }
 		end },
-		{ "Giro", "🌀", "Cyclone/3D/cyclone_3d", { 1, 1.25, 1.5, 2 }, function(t)
+		{ "Giro", "🌀", "Cyclone/3D/cyclone_3d", function(t)
 			return { RA = r(0, 0, 90), LA = r(0, 0, -90), R = r(0, t * 500, 0) }
 		end },
-		{ "Festa", "🎉", "Party popper/3D/party_popper_3d", { 1.5, 2, 1.5, 2.4 }, function(t)
+		{ "Festa", "🎉", "Party popper/3D/party_popper_3d", function(t)
 			local s = sin(t * 8)
 			return { RA = r(170 + s * 20, 0, 15), LA = r(170 - s * 20, 0, -15), N = r(15), R = hop(abs(s) * 1.2) }
 		end },
-		{ "Robô", "🤖", "Robot/3D/robot_3d", { 0.6, 0.9, 0.6, 1.3 }, function(t)
+		{ "Robô", "🤖", "Robot/3D/robot_3d", function(t)
 			local k = math.floor(t * 3) % 2 == 0 and 1 or -1
 			return { RA = r(45 + 45 * k), LA = r(45 - 45 * k), N = r(0, k * 35), R = r(0, k * 15, 0) }
 		end },
-		{ "Força", "💪", "Flexed biceps/Default/3D/flexed_biceps_3d_default", { 0.7, 1 }, function(t)
+		{ "Força", "💪", "Flexed biceps/Default/3D/flexed_biceps_3d_default", function(t)
 			local p = abs(sin(t * 4)) * 25
 			return { RA = r(0, 0, 110 + p), LA = r(0, 0, -110 - p), R = hop(-p / 100) }
 		end },
-		{ "Pensar", "🤔", "Thinking face/3D/thinking_face_3d", { 0.9, 0, 0, 0 }, function(t)
+		{ "Pensar", "🤔", "Thinking face/3D/thinking_face_3d", function(t)
 			return { RA = r(125, 0, -40), LA = r(40, 0, 40), N = r(5, 0, sin(t * 2) * 15) }
 		end },
-		{ "Guitarra", "🎸", "Guitar/3D/guitar_3d", { 1, 1.33, 1.5, 1.33 }, function(t)
+		{ "Guitarra", "🎸", "Guitar/3D/guitar_3d", function(t)
 			local s = sin(t * 14)
 			return { RA = r(45 + s * 20, 0, -35), LA = r(80, 0, -45), N = r(s * 12), R = r(sin(t * 3) * 10) }
 		end },
-		{ "Nadar", "🏊", "Person swimming/Default/3D/person_swimming_3d_default", { 1.2, 0.8 }, function(t)
+		{ "Nadar", "🏊", "Person swimming/Default/3D/person_swimming_3d_default", function(t)
 			return { RA = r(t * 320), LA = r(t * 320 + 180), N = r(10), R = r(-20) }
 		end },
-		{ "Reverência", "🙇", "Person bowing/Default/3D/person_bowing_3d_default", { 1.5, 1.2, 1, 0 }, function(t)
+		{ "Reverência", "🙇", "Person bowing/Default/3D/person_bowing_3d_default", function(t)
 			local a = (1 - math.cos(t * 3)) / 2
 			return { RA = r(-20 * a, 0, 10), LA = r(60 * a, 0, 40 * a), R = r(-50 * a), N = r(-10 * a) }
 		end },
-		{ "Galinha", "🐔", "Chicken/3D/chicken_3d", { 2.2, 1.8, 2.2, 0 }, function(t)
+		{ "Galinha", "🐔", "Chicken/3D/chicken_3d", function(t)
 			local f = abs(sin(t * 10)) * 55
 			return { RA = r(0, 0, 20 + f), LA = r(0, 0, -20 - f), N = r(sin(t * 10) * 18), R = hop(f / 100) }
 		end },
-		{ "Avião", "✈", "Airplane/3D/airplane_3d", { 0.5, 0.55 }, function(t)
+		{ "Avião", "✈", "Airplane/3D/airplane_3d", function(t)
 			local s = sin(t * 2.5)
 			return { RA = r(0, 0, 90), LA = r(0, 0, -90), R = r(-15, s * 30, s * 20) }
 		end },
@@ -21251,13 +21251,124 @@ function Library._InstallEmotes()
 		end
 	end)
 
-	local function sound(speed, id, volume)
-		if muted or speed <= 0 then return end
-		local s = Instance.new("Sound")
-		s.SoundId, s.PlaybackSpeed, s.Volume = id or "rbxasset://sounds/electronicpingshort.wav", speed, volume or 0.25
-		s.Parent = Sounds
-		Sounds:PlayLocalSound(s)
-		task.delay(2, s.Destroy, s)
+	-- ---------- musica e efeitos criados pelo proprio script (WAV) ----------
+	local RATE, TAU = 22050, pi * 2
+	local ready, music, bpm = {}, nil, 120
+	local canPlay = getcustomasset and writefile and isfile and buffer
+
+	-- soma uma nota no audio: comeca em `at`, dura `len`, desliza de f1 ate f2
+	local function tone(data, at, len, f1, f2, volume, wave)
+		local first, count, phase = math.floor(at * RATE), math.floor(len * RATE), 0
+		for i = 0, count - 1 do
+			local index = first + i + 1
+			if index > #data then break end
+			local k = i / count
+			phase = (phase + (f1 + (f2 - f1) * k) / RATE) % 1
+			local v
+			if wave == "noise" then v = math.random() * 2 - 1
+			elseif wave == "square" then v = phase < 0.5 and 0.6 or -0.6
+			elseif wave == "triangle" then v = 4 * abs(phase - 0.5) - 1
+			else v = sin(phase * TAU) end
+			data[index] += v * volume * (1 - k) * math.min(1, i / 60)
+		end
+	end
+
+	local function asset(name, seconds, compose)
+		if ready[name] or not canPlay then return ready[name] end
+		local ok, id = pcall(function()
+			local file = "BasaltSom_" .. name .. ".wav"
+			if not isfile(file) then
+				local data = table.create(math.floor(seconds * RATE), 0)
+				compose(data)
+				local size = #data * 2
+				local wav = buffer.create(44 + size)
+				buffer.writestring(wav, 0, "RIFF")
+				buffer.writeu32(wav, 4, 36 + size)
+				buffer.writestring(wav, 8, "WAVEfmt ")
+				buffer.writeu32(wav, 16, 16)
+				buffer.writeu16(wav, 20, 1)
+				buffer.writeu16(wav, 22, 1)
+				buffer.writeu32(wav, 24, RATE)
+				buffer.writeu32(wav, 28, RATE * 2)
+				buffer.writeu16(wav, 32, 2)
+				buffer.writeu16(wav, 34, 16)
+				buffer.writestring(wav, 36, "data")
+				buffer.writeu32(wav, 40, size)
+				for i, v in data do
+					buffer.writei16(wav, 42 + i * 2, math.floor(math.clamp(v, -1, 1) * 30000))
+				end
+				writefile(file, buffer.tostring(wav))
+			end
+			return getcustomasset(file)
+		end)
+		if ok then ready[name] = id else warn("[Basalt som] " .. tostring(id)) end
+		return ready[name]
+	end
+
+	-- musica original de 4 compassos: bateria, baixo, acordes e melodia
+	local function song(n)
+		local tempo = 108 + (n * 13) % 40
+		local step = 60 / tempo / 2
+		return tempo, asset("musica" .. n, step * 32, function(data)
+			local rng = Random.new(n * 77)
+			local minor = n % 3 == 0
+			local chords = minor and { 0, -4, 3, -2 } or { 0, 7, 9, 5 }
+			local third = { minor and 3 or 4, minor and 4 or 4, minor and 4 or 3, 4 }
+			if not minor then third = { 4, 4, 3, 4 } end
+			local base = 220 * 2 ^ ((n % 7) / 12)
+			local function note(semi) return base * 2 ^ (semi / 12) end
+			local motif = {}
+			for j = 1, 8 do motif[j] = rng:NextInteger(1, 5) end
+			for e = 0, 31 do
+				local bar, pos, at = e // 8 + 1, e % 8, e * step
+				local c = chords[bar]
+				local tones = { c, c + third[bar], c + 7, c + 12, c + 12 + third[bar] }
+				if pos % 2 == 0 then tone(data, at, 0.16, 150, 40, 0.55) end -- bumbo
+				if pos % 4 == 2 then tone(data, at, 0.13, 0, 0, 0.2, "noise") end -- caixa
+				if pos % 2 == 1 then tone(data, at, 0.04, 0, 0, 0.09, "noise") end -- chimbal
+				local low = note(c - 24 + (pos % 2) * 12)
+				tone(data, at, step * 0.9, low, low, 0.26, "triangle")
+				if pos == 0 then
+					for k = 1, 3 do
+						local f = note(tones[k] - 12)
+						tone(data, at, step * 8, f, f, 0.06, "triangle")
+					end
+				end
+				if rng:NextNumber() < 0.85 then
+					local f = note(tones[motif[(e + (bar == 4 and 3 or 0)) % 8 + 1]])
+					local wave = n % 2 == 0 and "square" or "triangle"
+					local volume = wave == "square" and 0.13 or 0.26
+					tone(data, at, step * 1.4, f, f, volume, wave)
+					tone(data, at + step * 0.75, step, f, f, volume * 0.25, wave) -- eco
+				end
+				if e % 4 == 3 then task.wait() end -- sem travar o jogo
+			end
+		end)
+	end
+
+	local SFX = {
+		click = { 0.09, function(d) tone(d, 0, 0.09, 500, 1100, 0.35) end },
+		abrir = { 0.45, function(d)
+			for k, f in { 523, 659, 784, 1047 } do tone(d, (k - 1) * 0.06, 0.25, f, f, 0.25, "triangle") end
+		end },
+		fechar = { 0.4, function(d)
+			for k, f in { 784, 659, 523, 392 } do tone(d, (k - 1) * 0.05, 0.2, f, f, 0.25, "triangle") end
+		end },
+		troca = { 0.5, function(d)
+			tone(d, 0, 0.25, 300, 1500, 0.3)
+			tone(d, 0.2, 0.3, 1568, 1568, 0.2, "triangle")
+		end },
+	}
+	local function sound(name)
+		if muted or not canPlay then return end
+		task.spawn(function()
+			local id = asset(name, SFX[name][1], SFX[name][2])
+			if not id then return end
+			local s = Instance.new("Sound")
+			s.SoundId, s.Volume, s.Parent = id, 0.5, Sounds
+			Sounds:PlayLocalSound(s)
+			task.delay(2, s.Destroy, s)
+		end)
 	end
 
 	local function make(class, props, parent)
@@ -21281,7 +21392,7 @@ function Library._InstallEmotes()
 		end
 		Library:GiveSignal(b.MouseEnter:Connect(function() to(1.15) end))
 		Library:GiveSignal(b.MouseLeave:Connect(function() to(1) end))
-		Library:GiveSignal(b.Activated:Connect(function() to(0.8) task.delay(0.1, to, 1) sound(2.5, nil, 0.12) end))
+		Library:GiveSignal(b.Activated:Connect(function() to(0.8) task.delay(0.1, to, 1) sound("click") end))
 		return b
 	end
 	local function click(b, fn) Library:GiveSignal(b.Activated:Connect(fn)) end
@@ -21334,7 +21445,11 @@ function Library._InstallEmotes()
 		Text = "Tecla: G", TextSize = 12 }, holder)
 	local mute = button({ Size = UDim2.fromOffset(48, 30), Position = UDim2.fromOffset(268, 0),
 		Text = "🔊", TextSize = 16 }, holder)
-	click(mute, function() muted = not muted mute.Text = if muted then "🔇" else "🔊" end)
+	click(mute, function()
+		muted = not muted
+		mute.Text = if muted then "🔇" else "🔊"
+		if music then music.Volume = if muted then 0 else 0.6 end
+	end)
 	local bar = button({ Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(40, 38),
 		Text = "Transparência", TextSize = 12 }, holder)
 	local wheel = make("CanvasGroup", { Position = UDim2.fromOffset(0, 68), Size = UDim2.fromOffset(320, 320),
@@ -21353,6 +21468,7 @@ function Library._InstallEmotes()
 
 	local function stop()
 		current, pose, target = nil, {}, {}
+		if music then music:Destroy() music = nil end
 		local character = player.Character
 		for _, motor in character and character:GetDescendants() or {} do
 			if motor:IsA("Motor6D") then motor.Transform = CFrame.identity end
@@ -21362,8 +21478,17 @@ function Library._InstallEmotes()
 		local same = current == e
 		stop()
 		if not same then
-			current, started, beat = e, os.clock(), -1
-			sound(1, "rbxasset://sounds/action_jump.mp3", 0.5)
+			current, started, beat, bpm = e, os.clock(), -1, 120
+			local n = table.find(ALL, e)
+			task.spawn(function()
+				local tempo, id = song(n)
+				if current ~= e or music or not id then return end
+				bpm, started, beat = tempo, os.clock(), -1
+				music = Instance.new("Sound")
+				music.SoundId, music.Looped, music.Volume = id, true, if muted then 0 else 0.6
+				music.Parent = Sounds
+				music:Play()
+			end)
 		end
 	end
 	click(button({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -21423,7 +21548,7 @@ function Library._InstallEmotes()
 				t.Rotation = -180
 				TweenService:Create(t, TweenInfo.new(0.45, Enum.EasingStyle.Back),
 					{ Rotation = 0, Size = UDim2.fromOffset(78, 78) }):Play()
-				sound(1.8)
+				sound("troca")
 			end)
 			out:Play()
 			pcall(writefile, "BasaltEmotes.txt", table.concat(slots, ","))
@@ -21440,7 +21565,15 @@ function Library._InstallEmotes()
 		open = not open
 		if not open then setEdit(false) end
 		pop(holder, open, fit())
-		sound(if open then 1.6 else 1.1)
+		sound(if open then "abrir" else "fechar")
+		if open then -- os emotes entram um de cada vez
+			for i, b in tiles do
+				b.Size = UDim2.fromOffset(0, 0)
+				task.delay(i * 0.05, function()
+					TweenService:Create(b, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(78, 78) }):Play()
+				end)
+			end
+		end
 	end
 	Library.ToggleEmotes = toggle
 	function Library:SetEmoteKey(newKey)
@@ -21512,7 +21645,7 @@ function Library._InstallEmotes()
 		local root = target.R or CFrame.identity
 		local head = target.N or CFrame.identity
 		local look, right = root.LookVector, root.RightVector
-		local move = Vector2.new(-root.X * 14, -root.Y * 14)
+		local move = Vector2.new(-root.X * 14, -root.Y * 14 - (1 - ((os.clock() - started) * bpm / 60) % 1) ^ 2 * 9)
 		body.Position += UDim2.fromOffset(move.X, move.Y)
 		body.Rotation = -math.deg(math.asin(math.clamp(right.Y + head.RightVector.Y, -1, 1)))
 		local turn = math.atan2(look.X, -look.Z)
@@ -21526,9 +21659,51 @@ function Library._InstallEmotes()
 
 	local NAMES = { RA = "Right Shoulder", LA = "Left Shoulder", RL = "Right Hip",
 		LL = "Left Hip", N = "Neck", R = "RootJoint" }
+	local bars = {}
+	for i = 1, 24 do
+		local a = i / 24 * pi * 2
+		bars[i] = round(make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
+			Position = UDim2.fromOffset(160 + math.cos(a) * 57, 160 + sin(a) * 57), Rotation = math.deg(a) + 90,
+			Size = UDim2.fromOffset(5, 6), BackgroundColor3 = Color3.fromHSV(i / 24, 0.6, 1) }, wheel))
+	end
+	local function confetti()
+		local from_ = holder.Visible and holder or Library.FloatingButton
+		if not from_ or not from_.Visible then return end
+		local at = from_.AbsolutePosition - gui.AbsolutePosition + from_.AbsoluteSize / 2
+		for _ = 1, 3 do
+			local x, y = at.X + math.random(-130, 130), at.Y + math.random(-40, 130)
+			local piece = make("TextLabel", { Text = ({ "🎵", "🎶", "✨", "⭐" })[math.random(4)], TextSize = math.random(16, 28),
+				Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1,
+				TextColor3 = Color3.fromHSV(math.random(), 0.6, 1), ZIndex = 899 }, gui)
+			local tween = TweenService:Create(piece, TweenInfo.new(1.1, Enum.EasingStyle.Quad), {
+				Position = UDim2.fromOffset(x + math.random(-40, 40), y - math.random(70, 140)),
+				Rotation = math.random(-90, 90), TextTransparency = 1 })
+			tween.Completed:Once(function() piece:Destroy() end)
+			tween:Play()
+		end
+	end
+	local lastPulse = -1
 	Library:GiveSignal(RunService.RenderStepped:Connect(function()
+		local position = current and (os.clock() - started) * bpm / 60 or 0
+		local pulse = current and (1 - position % 1) ^ 2 or 0
+		if current and math.floor(position) ~= lastPulse then
+			lastPulse = math.floor(position)
+			confetti()
+		end
 		if not holder.Visible then return end
 		glow.Rotation = os.clock() * 40 % 360
+		if current then
+			glow.Color = ColorSequence.new(rgb(12, 14, 30), Color3.fromHSV(position / 8 % 1, 0.65, 0.35 + pulse * 0.35))
+		end
+		for i, bar_ in bars do
+			local level = current and abs(math.noise(i * 0.7, os.clock() * 5)) * 2 or 0
+			bar_.Size = UDim2.fromOffset(5, 6 + level * 12 + pulse * 10)
+		end
+		for i, b in tiles do
+			if current and not editing and ALL[slots[i]] == current then
+				b.Size = UDim2.fromOffset(78 + pulse * 14, 78 + pulse * 14)
+			end
+		end
 		for i, b in tiles do
 			b.Icon.Rotation = editing and sin(os.clock() * 14 + i) * 10 or sin(os.clock() * 3 + i) * 5
 		end
@@ -21541,12 +21716,10 @@ function Library._InstallEmotes()
 			return stop() -- andar ou pular cancela
 		end
 		local t = os.clock() - started
-		target = current[5](t)
-		local step = math.floor(t * 4)
-		if step ~= beat then
-			beat = step
-			sound(current[4][step % #current[4] + 1])
-		end
+		target = current[4](t * bpm / 130)
+		local pulse = (1 - (t * bpm / 60) % 1) ^ 2
+		target.R = CFrame.new(0, pulse * 0.25, 0) * (target.R or CFrame.identity)
+		target.N = (target.N or CFrame.identity) * CFrame.Angles(-pulse * 0.2, 0, 0)
 		local torso, root = character:FindFirstChild("Torso"), character:FindFirstChild("HumanoidRootPart")
 		if humanoid.RigType ~= Enum.HumanoidRigType.R6 or not torso or not root then return end
 		for id, name in NAMES do
