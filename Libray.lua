@@ -17887,9 +17887,17 @@ function Library._Iconify(object: any)
 end
 
 function Library._WatchIcons(root: Instance)
-    Library:GiveSignal(root.DescendantAdded:Connect(Library._Iconify))
+    local warned = false
+    local function safe(object)
+        local ok, err = pcall(Library._Iconify, object)
+        if not ok and not warned then
+            warned = true
+            warn("[Basalt icones] " .. tostring(err))
+        end
+	end
+    Library:GiveSignal(root.DescendantAdded:Connect(safe))
     for _, object in root:GetDescendants() do
-        Library._Iconify(object)
+        safe(object)
     end
 end
 
@@ -21396,9 +21404,15 @@ do
 	local CreateWindowBeforeEmotes = Library.CreateWindow
 	Library.CreateWindow = function(self, WindowInfo)
 		local Window = CreateWindowBeforeEmotes(self, WindowInfo)
-		Library._InstallEmotes()
+        Library._SafeEmotes()
 		return Window
 	end
 end
+
+function Library._SafeEmotes()
+    local ok, err = pcall(Library._InstallEmotes)
+    if not ok then warn("[Basalt emotes] " .. tostring(err)) end
+end
+Library._SafeEmotes()
 
 return Library
