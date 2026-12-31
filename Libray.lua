@@ -21501,7 +21501,7 @@ function Library._InstallProfilePanel(Window)
         end)
     end
 
-    local panel, header = window(430, 330, "Meu perfil v3", 950)
+    local panel, header = window(430, 330, "Meu perfil v4", 950)
 
     -- ---------- animacao de abrir e fechar ----------
     local TweenService = game:GetService("TweenService")
@@ -21592,6 +21592,20 @@ function Library._InstallProfilePanel(Window)
     info(66, "Executor: " .. tostring(executor))
     info(90, "Cosmeticos (so voce ve)")
 
+    -- diz na tela o que realmente mudou no seu personagem
+    local function report()
+        local model = player.Character
+        local head = model and model:FindFirstChild("Head")
+        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+        if not head or not humanoid then return "personagem sem Head ou Humanoid" end
+        local leg = model:FindFirstChild("Right Leg") or model:FindFirstChild("RightUpperLeg")
+        local mesh = leg and leg:FindFirstChildOfClass("SpecialMesh")
+        return humanoid.RigType.Name .. " | cabeca transp. " .. head.Transparency
+            .. " | perna: " .. (leg and leg.Name or "nao achei")
+            .. " | malha: " .. (mesh and mesh.MeshId or "nenhuma")
+            .. " | modelo em " .. tostring(model.Parent)
+    end
+
     local y = 110
     for _, item in ipairs(LIST) do
         local id, name = item[1], item[2]
@@ -21602,7 +21616,12 @@ function Library._InstallProfilePanel(Window)
             local saved = {}
             for key in pairs(worn) do table.insert(saved, key) end
             pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
-            refresh()
+            local ok, err = pcall(refresh)
+            task.delay(1, function()
+                local text = ok and report() or ("erro: " .. tostring(err))
+                print("[Lunaris v4] " .. text)
+                Library:Notify(text, 15)
+            end)
         end)
         y = y + 29
     end
@@ -21684,6 +21703,13 @@ function Library._InstallProfilePanel(Window)
                 return
             end
             local open = not wanted[panel]
+            if open then
+                local screen = gui.AbsoluteSize
+                local at = card.AbsolutePosition - gui.AbsolutePosition
+                local x = math.clamp(at.X + card.AbsoluteSize.X + 223, 215, math.max(215, screen.X - 215))
+                local y2 = math.clamp(at.Y + card.AbsoluteSize.Y - 165, 165, math.max(165, screen.Y - 165))
+                panel.Position = UDim2.fromOffset(x, y2)
+            end
             show(panel, open)
             if open then
                 local ok, err = pcall(preview)
