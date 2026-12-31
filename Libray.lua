@@ -13059,14 +13059,6 @@ function Library:CreateWindow(WindowInfo)
         })
         Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
 
-        --// Top Bar \\-
-        TopBar = New("Frame", {
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 48),
-            Parent = MainFrame,
-        })
-        Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
-
         --// Title \\--
         TitleHolder = New("Frame", {
             BackgroundTransparency = 1,
@@ -20702,6 +20694,229 @@ Library.CreateWindow = function(self, WindowInfo)
     if Library.ScreenGui then Library._InstallFireworks(Library.ScreenGui) end
     if Window and Window.MainFrame then Library._Beautify(Window.MainFrame) end
     return Window
+end
+
+-- ============================================================
+-- LUNARIS BOT COMPARTILHADO: quem usa a library ve o bot dos outros
+function Library._InstallHoloSync()
+    if Library.HoloSyncAtivo then return end
+    Library.HoloSyncAtivo = true
+
+    local BASE, PASSO = 0.0137, 0.0005 -- a velocidade leva o sinal + a cor
+    local ANIMS = {
+        [Enum.HumanoidRigType.R15] = "rbxassetid://507770453",
+        [Enum.HumanoidRigType.R6] = "rbxassetid://128853357",
+    }
+    local bots = {} -- [player] = dados do bot
+    local track, trackAnimator = nil, nil
+    local timer, clock = 0, 0
+    local V = Vector3.new
+
+    local function animatorDe(player)
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        return hum and hum:FindFirstChildOfClass("Animator"), hum
+    end
+
+    -- ---------- avisar os outros ----------
+    local function codigoDaCor(color)
+        local h, s = color:ToHSV()
+        if s < 0.15 then return 0 end
+        return 1 + math.floor(h * 12 + 0.5) % 12
+    end
+
+    local function pararSinal()
+        if track then track:Stop(0) end
+        track, trackAnimator = nil, nil
+    end
+
+    local function atualizarSinal()
+        local meu = workspace.CurrentCamera:FindFirstChild("LunarisBot")
+        local antena = meu and meu:FindFirstChild("antenna")
+        local animator, hum = animatorDe(LocalPlayer)
+        if not antena or not animator then
+            pararSinal()
+            return
+        end
+        local speed = BASE + codigoDaCor(antena.Color) * PASSO
+        if not track or trackAnimator ~= animator or not track.IsPlaying then
+            pararSinal()
+            local anim = Instance.new("Animation")
+            anim.AnimationId = ANIMS[hum.RigType]
+            local ok, novo = pcall(animator.LoadAnimation, animator, anim)
+            if not ok then return end
+            track, trackAnimator = novo, animator
+            track.Priority = Enum.AnimationPriority.Core
+            track.Looped = true
+            track:Play(0, 0.001, speed)
+        elseif math.abs(track.Speed - speed) > PASSO / 2 then
+            track:AdjustSpeed(speed)
+        end
+    end
+
+    local function lerSinal(player)
+        local animator, hum = animatorDe(player)
+        if not animator then return nil end
+        for _, t in animator:GetPlayingAnimationTracks() do
+            local code = math.floor((t.Speed - BASE) / PASSO + 0.5)
+            if t.Animation and t.Animation.AnimationId == ANIMS[hum.RigType]
+                and code >= 0 and code <= 12 and math.abs(t.Speed - BASE - code * PASSO) < 0.0002 then
+                return code
+            end
+        end
+        return nil
+    end
+
+    -- ---------- desenhar o bot dos outros ----------
+    local function remover(player)
+        if bots[player] then
+            bots[player].model:Destroy()
+            bots[player] = nil
+        end
+    end
+
+    local function criar(player)
+        local model = Instance.new("Model")
+        model.Name = "LunarisBotRemoto"
+        local bot = { model = model, parts = {}, tint = {}, yaw = 0 }
+        local SHELL, DARK = Color3.fromRGB(236, 240, 255), Color3.fromRGB(16, 18, 40)
+
+        -- color = nil significa que a peca usa a cor do bot
+        local function oval(name, size, color)
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.Anchored = name, size, true
+            p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+            p.Material = if color then Enum.Material.SmoothPlastic else Enum.Material.Neon
+            if color then p.Color = color else table.insert(bot.tint, p) end
+            local mesh = Instance.new("SpecialMesh")
+            mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+            p.Parent = model
+            bot.parts[name] = p
+        end
+
+        oval("head", V(2, 1.75, 1.7), SHELL)
+        oval("visor", V(1.6, 1.05, 0.5), DARK)
+        for _, side in { "L", "R" } do
+            oval("eye" .. side, V(0.27, 0.42, 0.1))
+            oval("ear" .. side, V(0.3, 0.7, 0.7))
+            oval("hand" .. side, V(0.46, 0.55, 0.46), SHELL)
+        end
+        oval("mouth", V(0.24, 0.06, 0.06))
+        oval("stick", V(0.07, 0.45, 0.07), SHELL)
+        oval("antenna", V(0.35, 0.35, 0.35))
+        oval("body", V(1.25, 1.15, 1.05), SHELL)
+        oval("moon", V(0.5, 0.5, 0.12))
+        oval("moonCut", V(0.42, 0.42, 0.13), SHELL)
+        oval("jet", V(0.75, 0.18, 0.75))
+        for i = 1, 10 do oval("star" .. i, V(0.13, 0.13, 0.13)) end
+
+        local gui = Instance.new("BillboardGui")
+        gui.Size, gui.StudsOffset = UDim2.fromOffset(200, 24), V(0, 2, 0)
+        gui.AlwaysOnTop, gui.MaxDistance = true, 100
+        local label = Instance.new("TextLabel")
+        label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+        label.Text = "🌙 Lunaris Bot • " .. player.DisplayName
+        label.TextColor3, label.TextStrokeTransparency = Color3.new(1, 1, 1), 0.4
+        label.Font, label.TextSize = Enum.Font.GothamBold, 13
+        label.Parent = gui
+        gui.Parent = bot.parts.head
+
+        model.Parent = workspace.CurrentCamera
+        bots[player] = bot
+        return bot
+    end
+
+    local function animar(player, bot, dt)
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+
+        local goal = (root.CFrame * CFrame.new(3.2, 1.9, 2.8)).Position
+        if not bot.position or (goal - bot.position).Magnitude > 120 then bot.position = goal end
+        local move = (goal - bot.position) * (1 - math.exp(-dt * 3.5))
+        bot.position += move
+
+        local look = if move.Magnitude / dt > 4 then move else root.Position - bot.position
+        if V(look.X, 0, look.Z).Magnitude > 0.01 then
+            local target = math.atan2(-look.X, -look.Z)
+            bot.yaw += math.atan2(math.sin(target - bot.yaw), math.cos(target - bot.yaw)) * math.min(1, dt * 8)
+        end
+
+        local P = bot.parts
+        local base = CFrame.new(bot.position + V(0, math.sin(clock * 2.4) * 0.25, 0))
+            * CFrame.Angles(0, bot.yaw, math.sin(clock * 1.3) * 0.05)
+        local head = base * CFrame.new(0, 0.35, 0)
+        local blink = if clock % 3.4 < 0.13 then 0.12 else 1
+
+        P.head.CFrame = head
+        P.visor.CFrame = head * CFrame.new(0, -0.02, -0.66)
+        for index, side in { "L", "R" } do
+            local sinal = if index == 1 then -1 else 1
+            P["eye" .. side].Size = V(0.27, 0.42 * blink, 0.1)
+            P["eye" .. side].CFrame = head * CFrame.new(0.34 * sinal, 0.08, -0.92)
+            P["ear" .. side].CFrame = head * CFrame.new(0.99 * sinal, 0, 0)
+            P["hand" .. side].CFrame = base
+                * CFrame.new(1.05 * sinal, -1.05 + math.sin(clock * 2.4 + index * 2) * 0.14, -0.15)
+        end
+        P.mouth.CFrame = head * CFrame.new(0, -0.26, -0.91)
+        P.stick.CFrame = head * CFrame.new(0, 1.05, 0)
+        P.antenna.CFrame = head * CFrame.new(0, 1.35, 0)
+        P.body.CFrame = base * CFrame.new(0, -1.15, 0)
+        P.moon.CFrame = base * CFrame.new(-0.03, -1.1, -0.5)
+        P.moonCut.CFrame = base * CFrame.new(0.11, -1.03, -0.52)
+        P.jet.CFrame = base * CFrame.new(0, -1.85, 0)
+        for i = 1, 10 do
+            local a = clock * 0.9 + i * math.pi / 5
+            P["star" .. i].CFrame = base * CFrame.new(math.cos(a) * 1.65, -0.5 + math.sin(a) * 0.35, math.sin(a) * 1.65)
+        end
+    end
+
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if Library.Unloaded then return end
+        dt = math.clamp(dt, 1 / 240, 1 / 30)
+        clock += dt
+        timer += dt
+
+        if timer > 0.5 then
+            timer = 0
+            atualizarSinal()
+            for _, player in Players:GetPlayers() do
+                if player == LocalPlayer then continue end
+                local code = lerSinal(player)
+                if not code then
+                    remover(player)
+                    continue
+                end
+                local bot = bots[player]
+                if not bot or not bot.model.Parent then
+                    remover(player)
+                    bot = criar(player)
+                end
+                local color = if code == 0 then Color3.new(1, 1, 1) else Color3.fromHSV((code - 1) / 12, 0.55, 1)
+                for _, p in bot.tint do p.Color = color end
+            end
+        end
+
+        for player, bot in bots do
+            animar(player, bot, dt)
+        end
+    end))
+
+    Library:GiveSignal(Players.PlayerRemoving:Connect(remover))
+    Library:OnUnload(function()
+        pararSinal()
+        for player in bots do remover(player) end
+        Library.HoloSyncAtivo = false
+    end)
+end
+
+do
+    local CreateWindowBeforeSync = Library.CreateWindow
+    Library.CreateWindow = function(self, WindowInfo)
+        local Window = CreateWindowBeforeSync(self, WindowInfo)
+        Library._InstallHoloSync()
+        return Window
+    end
 end
 
 return Library
