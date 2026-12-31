@@ -21359,7 +21359,7 @@ function Library._InstallProfilePanel(Window)
     end
 
     -- boneco oficial com as mesmas proporcoes do seu avatar
-    local function official(humanoid)
+    local function official(humanoid, worn)
         local applied = humanoid:GetAppliedDescription()
         local description = Instance.new("HumanoidDescription")
         local key = { humanoid.RigType.Name }
@@ -21455,7 +21455,8 @@ function Library._InstallProfilePanel(Window)
         table.insert(list, { mesh })
     end
 
-    local function dress(model, preview)
+    local function dress(model, preview, set)
+        local worn = set or worn -- set = itens de outro jogador
         restore(model)
         local head = model:FindFirstChild("Head")
         local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -21480,7 +21481,7 @@ function Library._InstallProfilePanel(Window)
 
         task.spawn(function()
             local ok, err = pcall(function()
-                local built, dummy = pcall(official, humanoid)
+                local built, dummy = pcall(official, humanoid, worn)
                 if not built then
                     for key, id in pairs(ASSETS) do
                         if worn[key] and tokens[model] == token then
@@ -21590,7 +21591,7 @@ function Library._InstallProfilePanel(Window)
     info(34, "Nome: " .. player.DisplayName)
     info(50, "Usuario: @" .. player.Name)
     info(66, "Executor: " .. tostring(executor))
-    info(90, "Cosmeticos (so voce ve)")
+    info(90, "Cosmeticos (quem usa o hub ve)")
 
     local y = 110
     for _, item in ipairs(LIST) do
@@ -21753,6 +21754,102 @@ function Library._InstallProfilePanel(Window)
     Library:GiveSignal(player.CharacterAppearanceLoaded:Connect(function()
         task.defer(refresh)
     end))
+    -- ---------- quem usa o hub ve os itens um do outro ----------
+    -- cada um toca uma animacao invisivel; a velocidade dela diz quais itens estao ligados
+    local BASE, STEP = 0.0211, 0.0002
+    local SIGNAL = {
+        [Enum.HumanoidRigType.R15] = "rbxassetid://507767968",
+        [Enum.HumanoidRigType.R6] = "rbxassetid://180436148",
+    }
+    local others, track, trackAnimator = {}, nil, nil
+
+    local function animatorOf(who)
+        local model = who.Character
+        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+        return humanoid and humanoid:FindFirstChildOfClass("Animator"), humanoid, model
+    end
+
+    local function stopSignal()
+        if track then track:Stop(0) end
+        track, trackAnimator = nil, nil
+    end
+
+    local function sendSignal()
+        local mask = 0
+        for index, item in ipairs(LIST) do
+            if worn[item[1]] then mask = mask + 2 ^ (index - 1) end
+        end
+        local animator, humanoid = animatorOf(player)
+        if mask == 0 or not animator then stopSignal() return end
+        local speed = BASE + mask * STEP
+        if not track or trackAnimator ~= animator or not track.IsPlaying then
+            stopSignal()
+            local animation = Instance.new("Animation")
+            animation.AnimationId = SIGNAL[humanoid.RigType]
+            track, trackAnimator = animator:LoadAnimation(animation), animator
+            track.Priority = Enum.AnimationPriority.Core
+            track.Looped = true
+            track:Play(0, 0.001, speed)
+        else
+            track:AdjustSpeed(speed)
+        end
+    end
+
+    local function readSignal(who)
+        local animator, humanoid, model = animatorOf(who)
+        if not animator then return nil end
+        for _, playing in ipairs(animator:GetPlayingAnimationTracks()) do
+            local mask = math.floor((playing.Speed - BASE) / STEP + 0.5)
+            if playing.Animation and playing.Animation.AnimationId == SIGNAL[humanoid.RigType]
+                and mask >= 1 and mask < 2 ^ #LIST and math.abs(playing.Speed - BASE - mask * STEP) < 0.00005 then
+                return mask, model
+            end
+        end
+        return nil
+    end
+
+    local function forget(who)
+        local old = others[who]
+        others[who] = nil
+        if old and old.model.Parent then restore(old.model) end
+    end
+
+    local function watchOthers()
+        for _, who in ipairs(Players:GetPlayers()) do
+            if who == player then continue end
+            local mask, model = readSignal(who)
+            local old = others[who]
+            if not mask then
+                forget(who)
+            elseif not old or old.mask ~= mask or old.model ~= model
+                or not model:FindFirstChild("LunarisCosmetics") then
+                local set = {}
+                for index, item in ipairs(LIST) do
+                    if math.floor(mask / 2 ^ (index - 1)) % 2 == 1 then set[item[1]] = true end
+                end
+                others[who] = { mask = mask, model = model }
+                dress(model, false, set)
+            end
+        end
+    end
+
+    local syncing = true
+    task.spawn(function()
+        while syncing and not Library.Unloaded do
+            local ok, err = pcall(sendSignal)
+            if not ok then warn("[Lunaris] " .. tostring(err)) end
+            ok, err = pcall(watchOthers)
+            if not ok then warn("[Lunaris] " .. tostring(err)) end
+            task.wait(1)
+        end
+    end)
+    Library:GiveSignal(Players.PlayerRemoving:Connect(forget))
+    Library:OnUnload(function()
+        syncing = false
+        stopSignal()
+        for who in pairs(others) do forget(who) end
+    end)
+
     -- alguns jogos voltam a transparencia: reforca a cada quadro
     Library:GiveSignal(RunService.RenderStepped:Connect(function()
         for object in pairs(hidden) do object.Transparency = 1 end
