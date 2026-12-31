@@ -2166,6 +2166,50 @@ function Library.FX.pop(object, from)
     TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
+-- notificacoes vivas: fundo suave em movimento, borda girando e titulo brilhando
+function Library.FX.notify(card, stroke, title)
+    local scheme = Library.Scheme
+    local base, accent = scheme.MainColor, scheme.AccentColor
+    local blue = Color3.fromRGB(45, 110, 190)
+
+    Library:RemoveFromRegistry(card) -- o degrade passa a controlar a cor
+    card.BackgroundColor3 = Color3.new(1, 1, 1)
+    local back = New("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, base),
+            ColorSequenceKeypoint.new(0.3, base:Lerp(accent, 0.3)),
+            ColorSequenceKeypoint.new(0.55, base),
+            ColorSequenceKeypoint.new(0.8, base:Lerp(blue, 0.35)),
+            ColorSequenceKeypoint.new(1, base),
+        }),
+        Parent = card,
+    })
+    Library.FX.add(back, function(t)
+        back.Offset = Vector2.new(math.sin(t * 0.9) * 0.45, 0)
+        back.Rotation = 15 + math.sin(t * 0.5) * 20
+    end, true)
+
+    if stroke then
+        Library:RemoveFromRegistry(stroke)
+        stroke.Color = accent
+        Library.FX.spin(stroke, 80, true)
+    end
+
+    if title then
+        local shine = New("UIGradient", {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+                ColorSequenceKeypoint.new(0.5, accent),
+                ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+            }),
+            Parent = title,
+        })
+        Library.FX.add(shine, function(t)
+            shine.Offset = Vector2.new((t * 0.6) % 2 - 1, 0)
+        end, true)
+    end
+end
+
 function Library.FX.ripple(button)
     Library:GiveSignal(button.InputBegan:Connect(function(input)
         local kind = input.UserInputType
@@ -12297,7 +12341,7 @@ function Library:Notify(...)
             Parent = Holder,
         })
     )
-    Library:AddOutline(Holder)
+    local NotifyStroke = Library:AddOutline(Holder)
 
     local ContentHolder = New("Frame", {
         AutomaticSize = Enum.AutomaticSize.Y,
@@ -12439,6 +12483,8 @@ function Library:Notify(...)
             Parent = TextContainer,
         })
     end
+
+    Library.FX.notify(Holder, NotifyStroke, Title)
 
     function Data:Resize()
         local ExtraWidth = BigIconLabel and 32 or 0
@@ -19437,6 +19483,7 @@ local function InstallBasaltExtras(Window)
         messageLabel.TextTransparency = 1
         messageLabel.ZIndex = 902
         messageLabel.Parent = card
+        Library.FX.notify(card, stroke, titleLabel)
 
         local fadeIn = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         TweenService:Create(card, fadeIn, {BackgroundTransparency = 0.08}):Play()
