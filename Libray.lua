@@ -21148,4 +21148,257 @@ do
     end
 end
 
+-- ============================================================
+-- RODA DE EMOTES R6 (tecla G)
+function Library._InstallEmotes()
+	if not Library.ScreenGui or Library.ToggleEmotes then return end
+
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local TweenService = game:GetService("TweenService")
+	local UIS = game:GetService("UserInputService")
+	local player = Library.LocalPlayer
+
+	local key, open, current, started = Enum.KeyCode.G, false, nil, 0
+	local waitingKey, dragging, sign = false, false, nil
+	local pose = {} -- pose suavizada de cada junta
+	local sin, abs, pi = math.sin, math.abs, math.pi
+
+	-- angulos em graus no eixo do torso: x+ = pra frente, z+ = pra direita
+	local function r(x, y, z, px, py, pz)
+		return CFrame.new(px or 0, py or 0, pz or 0) * CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+	end
+
+	-- RA/LA bracos, RL/LL pernas, N pescoco, R corpo
+	local EMOTES = {
+		{ "Faz o L", "🤟", function(t)
+			local s = sin(t * 9)
+			return { RA = r(155, 0, -35), LA = r(20, 0, -35 - s * 25),
+				RL = r(0, 0, math.max(s, 0) * 55), LL = r(0, 0, math.min(s, 0) * 55),
+				N = r(0, 0, s * 8), R = r(0, s * 12, 0, s * 0.3, abs(s) * 0.5, 0) }
+		end },
+		{ "Dab", "😎", function(t)
+			local b = sin(t * 4) * 5
+			return { RA = r(0, 0, 125 + b), LA = r(115 + b, 0, 55), N = r(-25, 0, -20), R = r(0, -10, -8) }
+		end },
+		{ "Acenar", "👋", function(t)
+			return { RA = r(0, 0, 150 + sin(t * 10) * 25), N = r(0, 0, sin(t * 5) * 8) }
+		end },
+		{ "Palmas", "👏", function(t)
+			local c = abs(sin(t * 8)) * 28
+			return { RA = r(95, 0, -c), LA = r(95, 0, c), R = r(0, 0, 0, 0, abs(sin(t * 8)) * 0.1, 0) }
+		end },
+		{ "Dançar", "🕺", function(t)
+			local s = sin(t * 7)
+			return { RA = r(s * 60, 0, 90 + s * 50), LA = r(-s * 60, 0, -90 + s * 50),
+				RL = r(s * 25), LL = r(-s * 25), N = r(s * 10),
+				R = r(0, s * 30, s * 8, s * 0.5, abs(s) * 0.4, 0) }
+		end },
+		{ "Polichinelo", "🤸", function(t)
+			local a = (1 - math.cos(t * 9)) / 2
+			return { RA = r(0, 0, 165 * a), LA = r(0, 0, -165 * a), RL = r(0, 0, 30 * a),
+				LL = r(0, 0, -30 * a), R = r(0, 0, 0, 0, abs(sin(t * 9)) * 0.8, 0) }
+		end },
+		{ "Giro", "🌀", function(t)
+			return { RA = r(0, 0, 90), LA = r(0, 0, -90), R = r(0, t * 500, 0) }
+		end },
+		{ "Festa", "🎉", function(t)
+			local s = sin(t * 8)
+			return { RA = r(170 + s * 20, 0, 15), LA = r(170 - s * 20, 0, -15), N = r(15),
+				R = r(0, 0, 0, 0, abs(s) * 1.2, 0) }
+		end },
+	}
+
+	local NAMES = { RA = "Right Shoulder", LA = "Left Shoulder", RL = "Right Hip",
+		LL = "Left Hip", N = "Neck", R = "RootJoint" }
+
+	local function joint(character, id)
+		local parent = character:FindFirstChild(if id == "R" then "HumanoidRootPart" else "Torso")
+		return parent and parent:FindFirstChild(NAMES[id])
+	end
+
+	local function stop()
+		current, pose = nil, {}
+		if sign then sign:Destroy() sign = nil end
+		if player.Character then
+			for id in NAMES do
+				local motor = joint(player.Character, id)
+				if motor then motor.Transform = CFrame.identity end
+			end
+		end
+	end
+
+	local function make(class, props, parent)
+		local object = Instance.new(class)
+		for k, v in props do object[k] = v end
+		object.Parent = parent
+		return object
+	end
+	local function round(object, radius)
+		make("UICorner", { CornerRadius = radius or UDim.new(1, 0) }, object)
+		return object
+	end
+
+	local function play(emote)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R6 then
+			warn("Este menu so funciona em personagem R6")
+			return
+		end
+		local same = current == emote
+		stop()
+		if same then return end
+		current, started = emote, os.clock()
+		if emote[1] == "Faz o L" then -- R6 nao tem dedos: o L aparece na testa
+			sign = make("BillboardGui", { Size = UDim2.fromScale(2, 2), StudsOffset = Vector3.new(0, 2, 0),
+				Adornee = character:FindFirstChild("Head") }, character)
+			make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "L",
+				TextScaled = true, Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(255, 70, 90),
+				TextStrokeTransparency = 0 }, sign)
+		end
+	end
+
+	-- ---------- interface ----------
+	local gui = Library.ScreenGui
+
+	local function button(props, parent, radius)
+		props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(28, 32, 55)
+		props.TextColor3, props.Font = Color3.new(1, 1, 1), Enum.Font.GothamBold
+		props.BorderSizePixel = 0
+		return round(make("TextButton", props, parent), radius)
+	end
+
+	local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(320, 410), BackgroundTransparency = 1, Visible = false, ZIndex = 890 }, gui)
+	local scale = make("UIScale", { Scale = 0 }, holder)
+	local wheel = make("CanvasGroup", { Position = UDim2.fromOffset(0, 90), Size = UDim2.fromOffset(320, 320),
+		BackgroundTransparency = 1 }, holder)
+	round(make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(12, 14, 28) }, wheel))
+
+	for i, emote in EMOTES do
+		local a = (i - 1) / #EMOTES * pi * 2 - pi / 2
+		local b = button({ AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(160 + math.cos(a) * 115, 160 + sin(a) * 115),
+			Size = UDim2.fromOffset(76, 76), Text = "" }, wheel)
+		-- o emoji vira icone da library
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 10),
+			BackgroundTransparency = 1, Text = emote[2], TextSize = 28, TextColor3 = Color3.new(1, 1, 1) }, b)
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 48),
+			BackgroundTransparency = 1, Text = emote[1], TextSize = 12, TextColor3 = Color3.new(1, 1, 1),
+			Font = Enum.Font.GothamBold }, b)
+		local hover = make("UIScale", {}, b)
+		local function zoom(v)
+			TweenService:Create(hover, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = v }):Play()
+		end
+		b.MouseEnter:Connect(function() zoom(1.15) end)
+		b.MouseLeave:Connect(function() zoom(1) end)
+		b.Activated:Connect(function() play(emote) end)
+	end
+	local stopButton = button({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(80, 80), Text = "Parar", TextSize = 16,
+		BackgroundColor3 = Color3.fromRGB(150, 40, 60), Modal = true }, wheel)
+	stopButton.Activated:Connect(stop)
+
+	-- barra de transparencia em cima da roda
+	local bar = button({ Position = UDim2.fromOffset(40, 46), Size = UDim2.fromOffset(240, 30),
+		Text = "", AutoButtonColor = false }, holder)
+	local fill = round(make("Frame", { Size = UDim2.fromScale(0.15, 1), BorderSizePixel = 0,
+		BackgroundColor3 = Color3.fromRGB(90, 130, 255) }, bar))
+	local label = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2,
+		Text = "Transparência: 15%", TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold }, bar)
+
+	local function setAlpha(x)
+		local v = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 0.85)
+		wheel.GroupTransparency = v
+		fill.Size = UDim2.fromScale(v, 1)
+		label.Text = string.format("Transparência: %d%%", math.floor(v * 100 + 0.5))
+	end
+	wheel.GroupTransparency = 0.15
+
+	local bind = button({ Position = UDim2.fromOffset(90, 6), Size = UDim2.fromOffset(140, 30),
+		Text = "Tecla: G", TextSize = 13 }, holder)
+
+	local function toggle()
+		open = not open
+		if open then holder.Visible = true end
+		local fit = math.min(1, (gui.AbsoluteSize.Y - 20) / 410)
+		local tween = TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back,
+			if open then Enum.EasingDirection.Out else Enum.EasingDirection.In), { Scale = if open then fit else 0 })
+		tween.Completed:Once(function() if not open then holder.Visible = false end end)
+		tween:Play()
+	end
+
+	-- botao para celular
+	local mobile = button({ Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(46, 46),
+		Text = "😄", TextSize = 24, ZIndex = 890 }, gui)
+	mobile.Activated:Connect(toggle)
+	Library.ToggleEmotes = toggle
+	function Library:SetEmoteKey(newKey)
+		key, bind.Text = newKey, "Tecla: " .. newKey.Name
+	end
+
+	bind.Activated:Connect(function()
+		waitingKey, bind.Text = true, "Aperte uma tecla..."
+	end)
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = input
+			setAlpha(input.Position.X)
+		end
+	end)
+
+	Library:GiveSignal(UIS.InputChanged:Connect(function(input)
+			if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseMovement) then
+				setAlpha(input.Position.X)
+			end
+		end))
+	Library:GiveSignal(UIS.InputEnded:Connect(function(input)
+			if input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+		end))
+	Library:GiveSignal(UIS.InputBegan:Connect(function(input, processed)
+			if input.KeyCode == Enum.KeyCode.Unknown then return end
+			if waitingKey then
+				waitingKey, key = false, input.KeyCode
+				bind.Text = "Tecla: " .. key.Name
+			elseif not processed and input.KeyCode == key then
+				toggle()
+			end
+		end))
+	Library:GiveSignal(RunService.Stepped:Connect(function(_, dt)
+			local character = player.Character
+			if not current or not character then return end
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 or humanoid.MoveDirection.Magnitude > 0 or humanoid.Jump then
+				stop() -- andar ou pular cancela o emote
+				return
+			end
+			local target = current[3](os.clock() - started)
+			for id in NAMES do
+				local motor = joint(character, id)
+				if motor then
+					local base = motor.C0.Rotation
+					local goal = base:Inverse() * (target[id] or CFrame.identity) * base
+					pose[id] = (pose[id] or CFrame.identity):Lerp(goal, math.min(1, dt * 14))
+					motor.Transform = pose[id]
+				end
+			end
+		end))
+	Library:GiveSignal(player.CharacterAdded:Connect(stop))
+	Library:OnUnload(stop)
+end
+
+do
+	for emoji, names in { ["🤟"] = { "hand-metal" }, ["😎"] = { "glasses" }, ["👏"] = { "hand-heart", "hand" },
+		["🕺"] = { "music" }, ["🤸"] = { "activity" }, ["🌀"] = { "rotate-cw" }, ["😄"] = { "smile" } } do
+		Library.EmojiIcons[emoji] = names
+	end
+	local CreateWindowBeforeEmotes = Library.CreateWindow
+	Library.CreateWindow = function(self, WindowInfo)
+		local Window = CreateWindowBeforeEmotes(self, WindowInfo)
+		Library._InstallEmotes()
+		return Window
+	end
+end
+
 return Library
