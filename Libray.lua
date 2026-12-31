@@ -185,16 +185,16 @@ local Style = {
     Normal = 0.20,
     Slow = 0.26,
 Palette = {
-    BackgroundColor = Color3.fromHex("0E0E10"),
-    SidebarColor    = Color3.fromHex("131316"),
-    MainColor       = Color3.fromHex("1A1A1F"),
-    HoverColor      = Color3.fromHex("2A2A32"),
-    SelectedColor   = Color3.fromHex("32323C"),
-    OutlineColor    = Color3.fromHex("3A3A44"),
-    AccentColor     = Color3.fromHex("FF3737"),
+    BackgroundColor = Color3.fromHex("0B0D1A"),
+    SidebarColor    = Color3.fromHex("10132A"),
+    MainColor       = Color3.fromHex("171B36"),
+    HoverColor      = Color3.fromHex("242A52"),
+    SelectedColor   = Color3.fromHex("2E3468"),
+    OutlineColor    = Color3.fromHex("363D74"),
+    AccentColor     = Color3.fromHex("7C6CFF"),
     FontColor       = Color3.fromHex("FFFFFF"),
-    SecondaryColor  = Color3.fromHex("A6A6B0"),
-    DisabledColor   = Color3.fromHex("5E5E68"),
+    SecondaryColor  = Color3.fromHex("ABB1DA"),
+    DisabledColor   = Color3.fromHex("5C628C"),
     OnAccentColor   = Color3.fromHex("FFFFFF"),
     GlassTransparency = 0.10,
     Mono = Font.fromEnum(Enum.Font.RobotoMono),
@@ -19052,7 +19052,7 @@ function Library._InstallExtras(api)
 
     api.onPet(function() reward(2) end)
     task.delay(1, function()
-        if not Library.Unloaded then say("oi! segura em mim 👋", 3) end
+        if not Library.Unloaded then say("oi! sou o Lunaris Bot 🌙", 3) end
     end)
 end
 
@@ -19607,7 +19607,7 @@ function Library._InstallHologram(ScreenGui, getColor)
 
     make("TextLabel", {
         Position = UDim2.fromOffset(16, 8), Size = UDim2.fromOffset(250, 24), BackgroundTransparency = 1,
-        Text = "✨ Holograma  •  online", TextColor3 = rgb(180, 235, 255), TextSize = 14,
+        Text = "🌙 Lunaris Bot  •  online", TextColor3 = rgb(180, 235, 255), TextSize = 14,
         Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 876,
     }, chat)
     local close = chatButton("X", 298, 6, 30)
@@ -19690,6 +19690,7 @@ function Library._InstallHologram(ScreenGui, getColor)
             stayAt = player:GetMouse().Hit.Position + V(0, 4, 0)
         end },
         { { " some ", " sumir", " esconde" }, "Sumindo por 5 segundos...", function() hideUntil = clock + 5 end },
+        { { " seu nome", " quem e voce" }, "Eu sou o Lunaris Bot!" },
         { { " piada" }, function() return jokes[rng:NextInteger(1, #jokes)] end },
         { { " hora" }, function() return "Agora são " .. os.date("%H:%M") .. "." end },
         { { " menu", " hub" }, "Pronto!", function() Library:Toggle() end },
@@ -19774,75 +19775,66 @@ function Library._InstallHologram(ScreenGui, getColor)
         if model and (prompt.Visible or chat.Visible) then talk() end
     end))
 
-    -- ---------- corpo ----------
-    local function part(name, size, shape, transparency)
+    -- ---------- corpo do Lunaris Bot ----------
+    local SHELL, DARK = rgb(236, 240, 255), rgb(16, 18, 40)
+    local tag = corner(make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(124, 24), Visible = false,
+        BorderSizePixel = 0, Text = "🌙 Lunaris Bot", TextColor3 = WHITE, TextSize = 13,
+        Font = Enum.Font.GothamBold, ZIndex = 863,
+    }, ScreenGui), 12)
+    Library._Style(tag, 0.25)
+
+    local function part(name, size, color, transparency, neon)
         local object = make("Part", {
             Name = name, Size = size, Anchored = true, CanCollide = false, CanQuery = false,
-            CanTouch = false, CastShadow = false, Material = Enum.Material.Neon,
-            Transparency = transparency or 0.55,
+            CanTouch = false, CastShadow = false, Color = color or SHELL,
+            Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+            Transparency = transparency or 0,
         }, model)
-        if shape then object.Shape = shape end
         parts[name] = object
         return object
     end
-    local function ball(name, diameter, transparency)
-        return part(name, V(diameter, diameter, diameter), Enum.PartType.Ball, transparency)
-    end
-    -- membro arredondado: cilindro entre duas juntas + bolinha na ponta
-    local function limb(name, thick)
-        part(name, V(1, thick, thick), Enum.PartType.Cylinder)
-        ball(name .. "Joint", thick)
-    end
-    local function place(name, from, to)
-        local object = parts[name]
-        local length = (to - from).Magnitude
-        object.Size = V(length, object.Size.Y, object.Size.Z)
-        object.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
-        parts[name .. "Joint"].CFrame = CFrame.new(to)
+    -- forma oval (bola que pode ser achatada)
+    local function oval(name, x, y, z, color, transparency, neon)
+        local object = part(name, V(x, y, z), color, transparency, neon)
+        make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, object)
+        return object
     end
 
     local function destroy()
         if model then model:Destroy() end
         model, highlight, light, position, stayAt, override, zap = nil, nil, nil, nil, nil, nil, nil
         parts = {}
-        bubble.Visible, prompt.Visible, chat.Visible = false, false, false
+        bubble.Visible, prompt.Visible, chat.Visible, tag.Visible = false, false, false, false
     end
 
     local function build()
-        model = make("Model", { Name = "BasaltHologram" }, workspace.CurrentCamera)
-        ball("head", 1.15, 0.4)
-        ball("hairTop", 1.2, 0.6)
-        ball("hairBack", 1.05, 0.6)
-        ball("nose", 0.14, 0.35)
-        for _, name in { "eyeL", "eyeR" } do ball(name, 0.16, 0).Color = WHITE end
-        for _, name in { "browL", "browR" } do part(name, V(0.24, 0.05, 0.05), nil, 0.1).Color = WHITE end
-        part("mouth", V(0.34, 0.06, 0.06), nil, 0).Color = WHITE
+        model = make("Model", { Name = "LunarisBot" }, workspace.CurrentCamera)
+        oval("head", 2, 1.75, 1.7)
+        oval("visor", 1.6, 1.05, 0.5, DARK)
         for _, side in { "L", "R" } do
-            limb("upperArm" .. side, 0.42)
-            limb("foreArm" .. side, 0.34)
-            limb("thigh" .. side, 0.55)
-            limb("shin" .. side, 0.42)
-            ball("shoulder" .. side, 0.55)
-            ball("hand" .. side, 0.38, 0.45)
-            part("foot" .. side, V(0.4, 0.24, 0.75), nil, 0.5)
+            oval("eye" .. side, 0.27, 0.42, 0.1, nil, 0, true)
+            oval("blush" .. side, 0.22, 0.11, 0.06, rgb(255, 120, 180), 0.2, true)
+            oval("ear" .. side, 0.3, 0.7, 0.7, nil, 0, true)
+            oval("hand" .. side, 0.46, 0.55, 0.46)
         end
-        limb("neck", 0.34)
-        limb("chest", 1)
-        limb("waist", 0.8)
-        limb("shoulders", 0.6)
-        ball("hips", 0.95)
-        part("core", V(0.3, 0.3, 0.3), Enum.PartType.Ball, 0.05)
-        part("ring", V(0.06, 2.6, 2.6), Enum.PartType.Cylinder, 0.75)
-        part("ring2", V(0.08, 1.6, 1.6), Enum.PartType.Cylinder, 0.55)
-        part("scan", V(0.03, 2.4, 2.4), Enum.PartType.Cylinder, 0.88)
-        part("beam", V(1, 0.3, 0.3), Enum.PartType.Cylinder, 1)
-        highlight = make("Highlight", { Adornee = model, FillTransparency = 0.85,
+        oval("mouth", 0.26, 0.08, 0.06, nil, 0, true)
+        part("stick", V(0.07, 0.45, 0.07))
+        oval("antenna", 0.32, 0.32, 0.32, nil, 0, true)
+        oval("body", 1.25, 1.15, 1.05)
+        oval("moon", 0.5, 0.5, 0.12, nil, 0, true)
+        oval("moonCut", 0.42, 0.42, 0.13)
+        oval("jet", 0.75, 0.18, 0.75, nil, 0.1, true)
+        oval("jetGlow", 1.3, 0.05, 1.3, nil, 0.7, true)
+        for i = 1, 10 do oval("star" .. i, 0.13, 0.13, 0.13, nil, 0, true) end
+        part("beam", V(0.25, 0.25, 1), nil, 1, true)
+        highlight = make("Highlight", { Adornee = model, FillTransparency = 0.93,
             DepthMode = Enum.HighlightDepthMode.Occluded }, model)
-        light = make("PointLight", { Range = 12, Brightness = 1.4 }, parts.core)
-        make("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 8,
-            Lifetime = NumberRange.new(0.8, 1.6), Speed = NumberRange.new(0.5, 1.5),
-            Size = NumberSequence.new(0.18, 0), LightEmission = 1 }, parts.ring)
-        say("Holograma ativado! Chega perto e aperta F.", 5)
+        light = make("PointLight", { Range = 11, Brightness = 1.2 }, parts.body)
+        make("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 10,
+            Lifetime = NumberRange.new(0.6, 1.3), Speed = NumberRange.new(0.3, 1),
+            Size = NumberSequence.new(0.22, 0), LightEmission = 1 }, parts.jet)
+        say("Oi! Eu sou o Lunaris Bot. Chega perto e aperta F.", 5)
     end
 
     -- ---------- voo e animacao ----------
@@ -19856,7 +19848,7 @@ function Library._InstallHologram(ScreenGui, getColor)
         if not root then return end
         clock += dt
 
-        local goal = stayAt or (root.CFrame * CFrame.new(3.5, 1.8, 3.5)).Position
+        local goal = stayAt or (root.CFrame * CFrame.new(3.2, 1.9, 2.8)).Position
         if not position or (not stayAt and (goal - position).Magnitude > 120) then position = goal end
         local move = (goal - position) * (1 - math.exp(-dt * 3.5))
         position += move
@@ -19868,98 +19860,91 @@ function Library._InstallHologram(ScreenGui, getColor)
             yaw += math.atan2(math.sin(target - yaw), math.cos(target - yaw)) * math.min(1, dt * 8)
         end
 
-        local dancing, talking = clock < danceUntil, clock < sayUntil
-        local lean = math.clamp(speed / 40, 0, 1) * 0.7
-        local breath = math.sin(clock * 2) * 0.03
-        local base = CFrame.new(position + V(0, math.sin(clock * 2.2) * 0.3, 0))
+        local dancing, talking, waving = clock < danceUntil, clock < sayUntil, clock < waveUntil
+        local bob = math.sin(clock * 2.4) * 0.25
+        local base = CFrame.new(position + V(0, bob, 0))
             * CFrame.Angles(0, yaw + (if clock < spinUntil then clock * 12 elseif dancing then clock * 5 else 0), 0)
-            * CFrame.Angles(-lean, 0, if dancing then math.sin(clock * 9) * 0.2 else 0)
-        local function at(x, y, z) return (base * CFrame.new(x, y, z)).Position end
+            * CFrame.Angles(-math.clamp(speed / 40, 0, 1) * 0.5, 0,
+                if dancing then math.sin(clock * 9) * 0.3 else math.sin(clock * 1.3) * 0.05)
 
-        place("waist", at(0, -0.75, 0), at(0, -0.1, 0))
-        place("chest", at(0, -0.1, 0), at(0, 0.6 + breath, 0))
-        place("shoulders", at(-0.55, 0.75 + breath, 0), at(0.55, 0.75 + breath, 0))
-        place("neck", at(0, 0.8, 0), at(0, 1.25, 0))
-        parts.hips.CFrame = base * CFrame.new(0, -0.85, 0)
-        parts.core.CFrame = base * CFrame.new(0, 0.3, -0.45)
-
-        -- cabeca olha para voce
-        local headAt = at(0, 1.7 + breath, 0)
-        local head = base * CFrame.new(0, 1.7 + breath, 0)
-        if speed < 4 and not dancing and clock > spinUntil then
-            head = CFrame.lookAt(headAt, root.Position + V(0, 1.5, 0))
-        end
-        local blink = if clock % 3.7 < 0.12 then 0.25 else 1
+        local head = base * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.sin(clock * 1.1) * 0.08)
         parts.head.CFrame = head
-        parts.hairTop.CFrame = head * CFrame.new(0, 0.17, 0.08)
-        parts.hairBack.CFrame = head * CFrame.new(0, -0.02, 0.22)
-        parts.nose.CFrame = head * CFrame.new(0, -0.05, -0.58)
-        for side, name in { "L", "R" } do
-            local x = if side == 1 then -0.21 else 0.21
-            parts["eye" .. name].CFrame = head * CFrame.new(x, 0.08, -0.54)
-            parts["eye" .. name].Transparency = if blink < 1 then 0.8 else 0
-            parts["brow" .. name].CFrame = head * CFrame.new(x, 0.25, -0.55)
+        parts.visor.CFrame = head * CFrame.new(0, -0.02, -0.66)
+
+        -- carinha: pisca, sorri quando acena ou danca
+        local blink = if clock % 3.4 < 0.13 then 0.12 else 1
+        local happy = waving or dancing
+        for index, side in { "L", "R" } do
+            local x = if index == 1 then -0.34 else 0.34
+            parts["eye" .. side].Size = V(if happy then 0.34 else 0.27, if happy then 0.13 else 0.42 * blink, 0.1)
+            parts["eye" .. side].CFrame = head * CFrame.new(x, 0.08, -0.92)
+                * CFrame.Angles(0, 0, if happy then (if index == 1 then 0.2 else -0.2) else 0)
+            parts["blush" .. side].CFrame = head * CFrame.new(x * 1.65, -0.22, -0.86)
+            parts["ear" .. side].CFrame = head * CFrame.new(x * 2.9, 0, 0)
         end
-        parts.mouth.CFrame = head * CFrame.new(0, -0.26, -0.53)
-        parts.mouth.Size = V(0.32, if talking then 0.05 + math.abs(math.sin(clock * 14)) * 0.13 else 0.05, 0.06)
+        parts.mouth.CFrame = head * CFrame.new(0, -0.26, -0.91)
+        parts.mouth.Size = V(0.24, if talking then 0.07 + math.abs(math.sin(clock * 14)) * 0.15 else 0.06, 0.06)
+        parts.stick.CFrame = head * CFrame.new(0, 1.05, 0)
+        parts.antenna.CFrame = head * CFrame.new(0, 1.35, 0)
+        local pulse = 0.3 + math.abs(math.sin(clock * 3)) * 0.1
+        parts.antenna.Size = V(pulse, pulse, pulse)
 
-        for index, name in { "L", "R" } do
-            local side = if index == 1 then -1 else 1
-            local swing = math.sin(clock * 1.8 + index) * 0.06
-            local raise, bend, forward = 0.16 + swing, 0.25, -lean * 0.7
-            if dancing then raise, bend = 1.6 + side * math.sin(clock * 9), 1 end
-            if name == "R" and clock < waveUntil then raise, bend = 1.9, 1 + math.sin(clock * 11) * 0.45 end
-            if name == "R" and zap and clock < zap then raise, bend, forward = 0.1, 0, 1.55 end
+        parts.body.CFrame = base * CFrame.new(0, -1.15, 0)
+        parts.moon.CFrame = base * CFrame.new(-0.03, -1.1, -0.5)
+        parts.moonCut.CFrame = base * CFrame.new(0.11, -1.03, -0.52)
+        parts.jet.CFrame = base * CFrame.new(0, -1.85, 0)
+        parts.jetGlow.CFrame = base * CFrame.new(0, -2.1 - math.sin(clock * 6) * 0.08, 0)
 
-            local shoulder = base * CFrame.new(side * 0.82, 0.75 + breath, 0) * CFrame.Angles(forward, 0, side * raise)
-            local elbow = shoulder * CFrame.new(0, -0.85, 0) * CFrame.Angles(0.15, 0, side * bend)
-            local hand = (elbow * CFrame.new(0, -0.8, 0)).Position
-            parts["shoulder" .. name].CFrame = CFrame.new(shoulder.Position)
-            place("upperArm" .. name, shoulder.Position, elbow.Position)
-            place("foreArm" .. name, elbow.Position, hand)
-            parts["hand" .. name].CFrame = CFrame.new(hand)
-
-            local hip = base * CFrame.new(side * 0.3, -0.9, 0) * CFrame.Angles(0.1 * side + swing - lean * 0.4, 0, side * 0.05)
-            local knee = hip * CFrame.new(0, -1.05, 0) * CFrame.Angles(-0.2 - index * 0.1, 0, 0)
-            local ankle = (knee * CFrame.new(0, -1, 0)).Position
-            place("thigh" .. name, hip.Position, knee.Position)
-            place("shin" .. name, knee.Position, ankle)
-            parts["foot" .. name].CFrame = knee * CFrame.new(0, -1.07, -0.18)
+        for index, side in { "L", "R" } do
+            local x = if index == 1 then -1.05 else 1.05
+            local y, z = -1.05 + math.sin(clock * 2.4 + index * 2) * 0.14, -0.15
+            if dancing then y = -0.6 + math.sin(clock * 9 + index * math.pi) * 0.6 end
+            if side == "R" and waving then x, y = 1.35 + math.sin(clock * 11) * 0.25, 0.25 end
+            if side == "R" and zap and clock < zap then x, y, z = 0.8, -0.6, -1.2 end
+            parts["hand" .. side].CFrame = base * CFrame.new(x, y, z)
         end
 
-        local flat = CFrame.Angles(0, 0, math.pi / 2)
-        parts.ring.CFrame = CFrame.new(at(0, -3.45, 0)) * flat
-        parts.ring2.CFrame = CFrame.new(at(0, -3.25, 0)) * flat
-        parts.scan.CFrame = CFrame.new(at(0, -0.7 + math.sin(clock * 1.7) * 2.6, 0)) * flat
+        -- anel de estrelinhas em volta
+        for i = 1, 10 do
+            local angle = clock * 0.9 + i * math.pi / 5
+            parts["star" .. i].CFrame = base
+                * CFrame.new(math.cos(angle) * 1.65, -0.5 + math.sin(angle) * 0.35, math.sin(angle) * 1.65)
+            local size = 0.08 + math.abs(math.sin(clock * 3 + i)) * 0.09
+            parts["star" .. i].Size = V(size, size, size)
+        end
 
-        local color = override or getColor():Lerp(rgb(80, 220, 255), 0.55)
+        local color = override or getColor():Lerp(rgb(110, 220, 255), 0.65)
         local hidden = clock < hideUntil
-        local flicker = if hidden then 1 elseif rng:NextNumber() < 0.015 then 0.3 else 0
         for name, object in parts do
-            if not string.find(name, "eye") and not string.find(name, "brow") and name ~= "mouth" then
+            if not (name == "head" or name == "body" or name == "moonCut" or name == "stick"
+                or name == "visor" or string.find(name, "hand") or string.find(name, "blush")) then
                 object.Color = color
             end
-            object.LocalTransparencyModifier = flicker
+            object.LocalTransparencyModifier = if hidden then 1 else 0
         end
         highlight.Enabled, light.Color = not hidden, color
-        highlight.FillColor, highlight.OutlineColor = color, color:Lerp(WHITE, 0.5)
+        highlight.FillColor, highlight.OutlineColor = color, color:Lerp(WHITE, 0.35)
 
-        -- raio do "me mata": vai da mao ate voce
-        if zap and clock < zap + 0.4 then
+        -- raio do "me mata"
+        if zap and clock < zap + 0.4 and clock > zap - 0.4 then
             local hand = parts.handR.Position
-            parts.beam.Transparency = if clock > zap - 0.4 then 0.1 else 1
-            parts.beam.Size = V((root.Position - hand).Magnitude, 0.2 + rng:NextNumber() * 0.25, 0.25)
-            parts.beam.CFrame = CFrame.lookAt((hand + root.Position) / 2, root.Position) * CFrame.Angles(0, math.pi / 2, 0)
+            parts.beam.Transparency = 0.1
+            parts.beam.Size = V(0.2 + rng:NextNumber() * 0.25, 0.25, (root.Position - hand).Magnitude)
+            parts.beam.CFrame = CFrame.lookAt((hand + root.Position) / 2, root.Position)
         else
             parts.beam.Transparency = 1
         end
 
         local camera = workspace.CurrentCamera
-        local point, visible = camera:WorldToScreenPoint(headAt + V(0, 1.1, 0))
-        bubble.Visible = visible and talking and not hidden
-        bubble.Position = UDim2.fromOffset(point.X, point.Y)
-        prompt.Visible = visible and not chat.Visible and not hidden and (root.Position - position).Magnitude < 14
-        prompt.Position = UDim2.fromOffset(point.X, point.Y + 26)
+        local point, visible = camera:WorldToScreenPoint(position + V(0, bob + 2.3, 0))
+        local shown = visible and not hidden
+        tag.Visible = shown
+        tag.Position = UDim2.fromOffset(point.X, point.Y)
+        bubble.Visible = shown and talking
+        bubble.Position = UDim2.fromOffset(point.X, point.Y - 18)
+        local under = camera:WorldToScreenPoint(position + V(0, bob - 2.5, 0))
+        prompt.Visible = shown and not chat.Visible and (root.Position - position).Magnitude < 14
+        prompt.Position = UDim2.fromOffset(under.X, under.Y + 14)
     end))
 
     Library:OnUnload(destroy)
@@ -19970,6 +19955,68 @@ function Library._InstallHologram(ScreenGui, getColor)
         elseif not enabled then
             destroy()
         end
+    end
+end
+
+-- ============================================================
+-- TEMA LUNARIS: estrelas, estrela cadente, linha neon e abas com brilho
+function Library._Beautify(MainFrame)
+    local rgb = Color3.fromRGB
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do object[key] = value end
+        object.Parent = parent
+        return object
+    end
+    local function round(object)
+        make("UICorner", { CornerRadius = UDim.new(1, 0) }, object)
+    end
+    local function sequence(a, b, c)
+        return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, b),
+            ColorSequenceKeypoint.new(1, c) })
+    end
+
+    local sky = make("Frame", { Name = "LunarisSky", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+        ClipsDescendants = true, Active = false, ZIndex = 49 }, MainFrame)
+    for i = 1, 34 do
+        local size = if i % 7 == 0 then 3 else 2
+        local star = make("Frame", {
+            Position = UDim2.fromScale((i * 0.618) % 1, (i * 0.377) % 1), Size = UDim2.fromOffset(size, size),
+            BackgroundColor3 = if i % 3 == 0 then rgb(150, 220, 255) else rgb(225, 220, 255),
+            BorderSizePixel = 0, ZIndex = 49,
+        }, sky)
+        round(star)
+        Library.FX.add(star, function(t)
+            star.BackgroundTransparency = 0.45 + math.abs(math.sin(t * (0.6 + i % 4 * 0.35) + i)) * 0.55
+        end)
+    end
+
+    local comet = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(70, 2),
+        Rotation = 24, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 49 }, sky)
+    make("UIGradient", { Transparency = NumberSequence.new(1, 0.15) }, comet)
+    Library.FX.add(comet, function(t)
+        local p = (t % 6) / 1.1
+        comet.Visible = p <= 1
+        local start = (math.floor(t / 6) * 0.29) % 0.6
+        comet.Position = UDim2.fromScale(start + p * 0.5, 0.05 + p * 0.4)
+    end)
+
+    local line = make("Frame", { Name = "NeonLine", Position = UDim2.fromOffset(0, 47), Size = UDim2.new(1, 0, 0, 2),
+        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 51 }, MainFrame)
+    local neon = make("UIGradient", { Color = sequence(rgb(124, 108, 255), rgb(90, 230, 255), rgb(255, 120, 210)) }, line)
+    Library.FX.add(neon, function(t) neon.Offset = Vector2.new(math.sin(t * 1.2) * 0.6, 0) end)
+
+    local sidebar = Library.BasaltSidebar
+    local function shine(button)
+        if not button:IsA("TextButton") then return end
+        local gradient = make("UIGradient", {
+            Color = sequence(rgb(190, 180, 255), rgb(255, 255, 255), rgb(170, 235, 255)), Rotation = 15,
+        }, button)
+        Library.FX.add(gradient, function(t) gradient.Offset = Vector2.new(math.sin(t * 1.6) * 0.7, 0) end)
+    end
+    if sidebar then
+        for _, child in sidebar:GetChildren() do shine(child) end
+        Library:GiveSignal(sidebar.ChildAdded:Connect(shine))
     end
 end
 
@@ -20249,7 +20296,7 @@ function Library._InstallWardrobe()
     make("UIStroke", { Thickness = 2, Color = rgb(122, 163, 255) }, panel)
 
     local header = make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Text = "  ⚙️ Meu mascote",
+        Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Text = "  ⚙️ Lunaris Bot",
         TextColor3 = WHITE, TextSize = 15, Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 881,
     }, panel)
@@ -20351,7 +20398,7 @@ function Library._InstallWardrobe()
         return find(COLORS, style.cor)[2]
     end)
     order += 1
-    local holoButton = button(scroll, "👤 Modo holograma")
+    local holoButton = button(scroll, "🤖 Lunaris Bot")
     holoButton.Size, holoButton.LayoutOrder = UDim2.new(1, -6, 0, 30), order
     holoButton.BackgroundColor3 = rgb(25, 110, 150)
 
@@ -20474,6 +20521,7 @@ local CreateWindowWithMascot = Library.CreateWindow
 Library.CreateWindow = function(self, WindowInfo)
     local Window = CreateWindowWithMascot(self, WindowInfo)
     Library._InstallWardrobe()
+    if Window and Window.MainFrame then Library._Beautify(Window.MainFrame) end
     return Window
 end
 
