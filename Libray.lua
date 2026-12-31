@@ -17812,8 +17812,13 @@ function Library._Iconify(object: any)
         if not image then return end
         local size = object.TextSize
         image.Size = UDim2.fromOffset(size, size)
-        image.ImageColor3 = object.TextColor3
-        image.ImageTransparency = object.TextTransparency
+        if image:IsA("TextLabel") then -- icone em fonte
+            image.TextColor3 = object.TextColor3
+            image.TextTransparency = object.TextTransparency
+        else -- icone em imagem
+            image.ImageColor3 = object.TextColor3
+            image.ImageTransparency = object.TextTransparency
+        end
 
         if object.Text == "" then -- so o icone, centralizado
             padding.PaddingLeft = UDim.new(0, 0)
@@ -17865,7 +17870,7 @@ function Library._Iconify(object: any)
             padding.Parent = object
             image = Library:CreateIcon(icon, { Name = "EmojiIcon", ZIndex = object.ZIndex, Parent = object })
         else
-            Library:ApplyIcon(image, icon)
+            image = Library:ApplyIcon(image, icon)
         end
         image.Visible = true
 
