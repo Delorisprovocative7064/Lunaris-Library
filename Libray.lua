@@ -21161,4 +21161,78 @@ do
     end
 end
 
+-- ============================================================
+-- CARTAO DE PERFIL: canto inferior esquerdo, dentro da janela
+function Library._ProfileCard(MainFrame)
+    local sidebar = Library.BasaltSidebar
+    if not MainFrame or not sidebar or MainFrame:FindFirstChild("ProfileCard") then return end
+
+    local player = game:GetService("Players").LocalPlayer
+    local Stats = game:GetService("Stats")
+    local HEIGHT, FOOTER = 52, 20
+    local width = sidebar.Size.X.Offset
+
+    local function make(class, props, parent, theme)
+        local object = Instance.new(class)
+        for key, value in pairs(props) do object[key] = value end
+        if theme then
+            for property, color in pairs(theme) do object[property] = Library.Scheme[color] end
+            Library:AddToRegistry(object, theme)
+        end
+        object.Parent = parent
+        return object
+    end
+
+    -- a lista de abas encolhe para o cartao caber embaixo
+    sidebar.Size = UDim2.new(0, width, 1, sidebar.Size.Y.Offset - HEIGHT)
+
+    local holder = make("Frame", { Name = "ProfileCard", AnchorPoint = Vector2.new(0, 1),
+        Position = UDim2.new(0, 0, 1, -FOOTER), Size = UDim2.fromOffset(width, HEIGHT),
+        BorderSizePixel = 0, ZIndex = 3 }, MainFrame, { BackgroundColor3 = "SidebarColor" })
+    local card = make("Frame", { Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -8),
+        BorderSizePixel = 0, ZIndex = 4 }, holder, { BackgroundColor3 = "MainColor" })
+    make("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
+    make("UIStroke", { Thickness = 1 }, card, { Color = "OutlineColor" })
+
+    local avatar = make("ImageLabel", { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(32, 32),
+        Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=48&h=48",
+        BorderSizePixel = 0, ZIndex = 5 }, card, { BackgroundColor3 = "BackgroundColor" })
+    make("UICorner", { CornerRadius = UDim.new(1, 0) }, avatar)
+    make("UIStroke", { Thickness = 1.5 }, avatar, { Color = "AccentColor" })
+
+    local function label(y, size, font, text)
+        return make("TextLabel", { Position = UDim2.fromOffset(44, y), Size = UDim2.new(1, -48, 0, 14),
+            BackgroundTransparency = 1, Font = font, TextSize = size, Text = text,
+            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 5 }, card, { TextColor3 = "FontColor" })
+    end
+    label(8, 13, Enum.Font.GothamBold, player.DisplayName)
+    local info = label(23, 11, Enum.Font.Gotham, "...")
+    info.TextTransparency = 0.35
+
+    -- FPS e ping: o texto muda so uma vez por segundo, para nao pesar
+    local frames, last = 0, os.clock()
+    Library:GiveSignal(game:GetService("RunService").RenderStepped:Connect(function()
+        frames = frames + 1
+        local elapsed = os.clock() - last
+        if elapsed < 1 then return end
+        local fps = math.floor(frames / elapsed + 0.5)
+        frames, last = 0, os.clock()
+        local ok, ping = pcall(function()
+            return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+        end)
+        info.Text = fps .. " FPS" .. (ok and (" | " .. math.floor(ping + 0.5) .. " ms") or "")
+    end))
+end
+
+do
+    local CreateWindowBeforeProfile = Library.CreateWindow
+    Library.CreateWindow = function(self, WindowInfo)
+        local Window = CreateWindowBeforeProfile(self, WindowInfo)
+        local ok, err = pcall(Library._ProfileCard, Window and Window.MainFrame)
+        if not ok then warn("[Basalt perfil] " .. tostring(err)) end
+        return Window
+    end
+end
+
 return Library
