@@ -21497,7 +21497,7 @@ function Library._InstallProfilePanel(Window)
                     if child:IsA("Accessory") then addAccessory(model, folder, child, preview) end
                 end
             end)
-            if not ok then Library:Notify("Item failed to load", 3) end
+            if not ok then warn("[Lunaris] " .. tostring(err)) end
         end)
     end
 
@@ -21602,11 +21602,7 @@ function Library._InstallProfilePanel(Window)
             local saved = {}
             for key in pairs(worn) do table.insert(saved, key) end
             pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
-            local ok, err = pcall(refresh)
-            local label = id == "semcabeca" and "Hide head items" or id == "korblox" and "Korblox"
-                or id == "headless" and "Headless" or id == "coroa" and "Crown" or id == "chifres" and "Fire horns"
-                or id == "gelo" and "Ice horns" or "Poison horns"
-            Library:Notify(ok and (label .. (worn[id] and " on" or " off")) or ("Error: " .. tostring(err)), 2)
+            refresh()
         end)
         y = y + 29
     end
