@@ -21250,152 +21250,6 @@ do
 end
 
 -- ============================================================
--- FAVORITOS + MODO LEVE
-function Library._InstallFavorites(Window)
-    if Library.FavoritesStarted or not Window then return end
-    Library.FavoritesStarted = true
-
-    local HttpService = game:GetService("HttpService")
-    local favorites = {}
-    pcall(function()
-        for _, id in ipairs(HttpService:JSONDecode(readfile("LunarisFavoritos.json"))) do
-            favorites[id] = true
-        end
-    end)
-    pcall(function() Library.LowMode = readfile("LunarisModoLeve.txt") == "1" end)
-
-    local function save()
-        local list = {}
-        for id in pairs(favorites) do table.insert(list, id) end
-        pcall(function() writefile("LunarisFavoritos.json", HttpService:JSONEncode(list)) end)
-    end
-
-    -- todas as opcoes liga/desliga do hub, menos a do proprio modo leve
-    local function options()
-        local list = {}
-        for id, toggle in pairs(Library.Toggles) do
-            if id ~= "LunarisModoLeve" then table.insert(list, { id = id, toggle = toggle }) end
-        end
-        table.sort(list, function(a, b) return tostring(a.id) < tostring(b.id) end)
-        return list
-    end
-
-    local function build()
-        local tab = Window:AddTab("Favoritos", "star")
-        Library.FavoritesTab = tab
-        local quick = tab:AddLeftGroupbox("Favoritos", "star")
-        local setup = tab:AddRightGroupbox("Ajustes", "settings")
-
-        setup:AddToggle("LunarisModoLeve", {
-            Text = "Modo leve",
-            Default = Library.LowMode == true,
-            Tooltip = "Desliga brilhos animados, particulas e fogos",
-            Callback = function(value)
-                Library.LowMode = value
-                if value and Library.StopFireworks then Library:StopFireworks() end
-                if Library.RefreshCosmetics then Library.RefreshCosmetics() end
-                pcall(function() writefile("LunarisModoLeve.txt", value and "1" or "0") end)
-            end,
-        })
-
-        local labels, ids, buttons = {}, {}, {}
-        local picker, syncing, known = nil, false, -1
-
-        local function caption(id, toggle)
-            return (toggle.Value and "[ON]  " or "[OFF]  ") .. (labels[id] or tostring(id))
-        end
-
-        local function refreshButtons()
-            for id, toggle in pairs(Library.Toggles) do
-                if favorites[id] and not buttons[id] then
-                    local entry = { text = caption(id, toggle) }
-                    entry.button = quick:AddButton({ Text = entry.text, Func = function()
-                        local current = Library.Toggles[id]
-                        if current and not current.Disabled then current:SetValue(not current.Value) end
-                    end })
-                    buttons[id] = entry
-                end
-            end
-            for id, entry in pairs(buttons) do
-                local toggle = Library.Toggles[id]
-                entry.button:SetVisible(favorites[id] == true and toggle ~= nil)
-                if toggle then
-                    local text = caption(id, toggle)
-                    if text ~= entry.text then
-                        entry.text = text
-                        entry.button:SetText(text)
-                    end
-                end
-            end
-        end
-
-        local function refreshList()
-            local all = options()
-            if #all == known then return end
-            known = #all
-            local values, selected = {}, {}
-            labels, ids = {}, {}
-            for _, item in ipairs(all) do
-                local name = tostring(item.toggle.Text or item.id)
-                if ids[name] then name = name .. " (" .. tostring(item.id) .. ")" end
-                ids[name], labels[item.id] = item.id, name
-                table.insert(values, name)
-                if favorites[item.id] then selected[name] = true end
-            end
-            syncing = true
-            picker:SetValues(values)
-            picker:SetValue(selected)
-            syncing = false
-        end
-
-        picker = setup:AddDropdown("LunarisFavPick", {
-            Text = "Escolher favoritos",
-            Values = {},
-            Multi = true,
-            Searchable = true,
-            Callback = function(selected)
-                if syncing then return end
-                for name, id in pairs(ids) do
-                    favorites[id] = selected[name] and true or nil
-                end
-                save()
-                refreshButtons()
-            end,
-        })
-
-        while not Library.Unloaded do
-            refreshList()
-            refreshButtons()
-            task.wait(0.5)
-        end
-    end
-
-    -- espera o hub terminar de criar as abas, para Favoritos ficar por ultimo
-    task.spawn(function()
-        local last, stable, waited = -1, 0, 0
-        while stable < 3 and waited < 30 do
-            task.wait(0.5)
-            waited = waited + 0.5
-            local count = 0
-            for _ in pairs(Library.Toggles) do count = count + 1 end
-            stable = (count > 0 and count == last) and stable + 1 or 0
-            last = count
-        end
-        local ok, err = pcall(build)
-        if not ok then warn("[Lunaris favoritos] " .. tostring(err)) end
-    end)
-end
-
-do
-    local CreateWindowBeforeFavorites = Library.CreateWindow
-    Library.CreateWindow = function(self, WindowInfo)
-        local Window = CreateWindowBeforeFavorites(self, WindowInfo)
-        Library._InstallFavorites(Window)
-        return Window
-    end
-end
-
--- ============================================================
 -- PAINEL DE PERFIL, COSMETICOS E MENU DO BOTAO DIREITO
 function Library._InstallProfilePanel(Window)
     local gui = Library.ScreenGui
@@ -21432,7 +21286,7 @@ function Library._InstallProfilePanel(Window)
     end
     local function window(w, h, title, z)
         local frame = corner(make("TextButton", { Text = "", AutoButtonColor = false, Visible = false,
-            Size = UDim2.fromOffset(w, h), Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2),
+            Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
             BorderSizePixel = 0, ZIndex = z }, gui, { BackgroundColor3 = "BackgroundColor" }), 10)
         make("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame, { Color = "AccentColor" })
         local header = make("TextButton", { Text = "  " .. title, AutoButtonColor = false, BackgroundTransparency = 1,
@@ -21442,136 +21296,236 @@ function Library._InstallProfilePanel(Window)
     end
 
     -- ---------- cosmeticos (so voce ve) ----------
+    -- pecas oficiais: o proprio Roblox monta um boneco com os IDs do catalogo
     local LIST = { { "headless", "Headless" }, { "korblox", "Perna Korblox" }, { "coroa", "Coroa 8 bits" },
-        { "chifres", "Chifres de fogo" }, { "aureola", "Aureola" }, { "asas", "Asas neon" }, { "aura", "Aura de estrelas" } }
-    local worn = {}
+        { "chifres", "Chifres de fogo" }, { "gelo", "Chifres de gelo" }, { "veneno", "Chifres de veneno" },
+        { "semcabeca", "Tirar acessorios da cabeca" } }
+    local ASSETS = { coroa = 10159600649, chifres = 215718515, gelo = 74891470, veneno = 1744060292 }
+    local KORBLOX_LEG = 139607718 -- Korblox Deathspeaker, perna direita
+    local SCALES = { "HeightScale", "WidthScale", "DepthScale", "HeadScale", "ProportionScale", "BodyTypeScale" }
+    local weak = { __mode = "k" }
+    local worn, cache, tokens = {}, {}, setmetatable({}, weak)
+    local moved, hidden = setmetatable({}, weak), setmetatable({}, weak)
     pcall(function()
         for _, id in ipairs(HttpService:JSONDecode(readfile("LunarisCosmeticos.json"))) do worn[id] = true end
     end)
+    pcall(function() Library.LowMode = readfile("LunarisModoLeve.txt") == "1" end)
 
+    local SAVED = { LunarisOld = "Transparency", LunarisOn = "Enabled" }
     local function restore(model)
+        tokens[model] = (tokens[model] or 0) + 1 -- cancela montagem em andamento
         local folder = model:FindFirstChild("LunarisCosmetics")
         if folder then folder:Destroy() end
         for _, object in ipairs(model:GetDescendants()) do
-            local original = object:GetAttribute("LunarisOld")
-            if original ~= nil then
-                object.Transparency = original
-                object:SetAttribute("LunarisOld", nil)
+            hidden[object] = nil
+            for attribute, property in pairs(SAVED) do
+                local original = object:GetAttribute(attribute)
+                if original ~= nil then
+                    object[property] = original
+                    object:SetAttribute(attribute, nil)
+                end
+            end
+        end
+        for _, item in ipairs(moved[model] or {}) do item.Parent = item:GetAttribute("LunarisMoved") and model or nil end
+        moved[model] = nil
+    end
+
+    local function change(object, attribute, value)
+        local property = SAVED[attribute]
+        if object:GetAttribute(attribute) == nil then object:SetAttribute(attribute, object[property]) end
+        object[property] = value
+    end
+
+    local function hide(object, preview)
+        if object:IsA("BasePart") or object:IsA("Decal") then
+            change(object, "LunarisOld", 1)
+            if not preview then hidden[object] = true end
+        elseif object:IsA("ParticleEmitter") or object:IsA("Fire") or object:IsA("Sparkles") then
+            change(object, "LunarisOn", false)
+        end
+    end
+
+    -- esconde cabelo, chapeu, oculos etc. que o avatar ja usa
+    local function hideHeadItems(model, head, preview)
+        for _, accessory in ipairs(model:GetChildren()) do
+            local handle = accessory:IsA("Accessory") and accessory:FindFirstChild("Handle")
+            local mine = handle and handle:FindFirstChildWhichIsA("Attachment")
+            if mine and head:FindFirstChild(mine.Name) then
+                hide(handle, preview)
+                for _, object in ipairs(handle:GetDescendants()) do hide(object, preview) end
             end
         end
     end
 
-    local function hide(object)
-        if not object then return end
-        if object:GetAttribute("LunarisOld") == nil then object:SetAttribute("LunarisOld", object.Transparency) end
-        object.Transparency = 1
+    -- boneco oficial com as mesmas proporcoes do seu avatar
+    local function official(humanoid)
+        local applied = humanoid:GetAppliedDescription()
+        local description = Instance.new("HumanoidDescription")
+        local key = { humanoid.RigType.Name }
+        for _, scale in ipairs(SCALES) do
+            description[scale] = applied[scale]
+            table.insert(key, tostring(applied[scale]))
+        end
+        local ids = {}
+        for _, item in ipairs(LIST) do
+            if worn[item[1]] and ASSETS[item[1]] then table.insert(ids, tostring(ASSETS[item[1]])) end
+        end
+        description.HatAccessory = table.concat(ids, ",")
+        if worn.korblox then description.RightLeg = KORBLOX_LEG end
+        table.insert(key, description.HatAccessory .. tostring(worn.korblox))
+        key = table.concat(key, "|")
+        if not cache[key] then
+            cache[key] = Players:CreateHumanoidModelFromDescription(description, humanoid.RigType)
+        end
+        return cache[key]
+    end
+
+    local function loose(part, preview)
+        part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
+        part.Anchored = preview
+    end
+
+    local function glue(base, part, c0, c1, preview)
+        part.CFrame = base.CFrame * c0 * c1:Inverse()
+        if preview then return end
+        local weld = Instance.new("Weld")
+        weld.Part0, weld.Part1, weld.C0, weld.C1 = base, part, c0, c1
+        weld.Parent = part
+    end
+
+    local function addAccessory(model, folder, source, preview)
+        local item = source:Clone()
+        local handle = item:FindFirstChild("Handle")
+        if not handle then item:Destroy() return end
+        for _, object in ipairs(item:GetDescendants()) do
+            if object:IsA("JointInstance") or object:IsA("WeldConstraint") or object:IsA("BaseScript") then
+                object:Destroy()
+            elseif object:IsA("BasePart") then
+                loose(object, preview)
+            elseif Library.LowMode and (object:IsA("Fire") or object:IsA("ParticleEmitter") or object:IsA("Sparkles")) then
+                object.Enabled = false
+            end
+        end
+        local mine = handle:FindFirstChildWhichIsA("Attachment")
+        local base, c0, c1 = model:FindFirstChild("Head"), CFrame.new(0, 0.6, 0), item.AttachmentPoint
+        for _, part in ipairs(model:GetChildren()) do
+            local match = mine and part:IsA("BasePart") and part:FindFirstChild(mine.Name)
+            if match then base, c0, c1 = part, match.CFrame, mine.CFrame end
+        end
+        glue(base, handle, c0, c1, preview)
+        item.Parent = folder
+    end
+
+    local LEG = { RightUpperLeg = "RightHipRigAttachment", RightLowerLeg = "RightKneeRigAttachment",
+        RightFoot = "RightAnkleRigAttachment" }
+    local function addLeg(model, folder, dummy, preview)
+        if model:FindFirstChild("Right Leg") then -- R6
+            for _, child in ipairs(model:GetChildren()) do
+                if child:IsA("CharacterMesh") and child.BodyPart == Enum.BodyPart.RightLeg then
+                    moved[model] = moved[model] or {}
+                    table.insert(moved[model], child)
+                    child:SetAttribute("LunarisMoved", true)
+                    child.Parent = nil
+                end
+            end
+            for _, child in ipairs(dummy:GetChildren()) do
+                if child:IsA("CharacterMesh") and child.BodyPart == Enum.BodyPart.RightLeg then
+                    local mesh = child:Clone()
+                    mesh.Parent = model
+                    moved[model] = moved[model] or {}
+                    table.insert(moved[model], mesh) -- sem a marca: some no restore
+                end
+            end
+            return
+        end
+        for name, joint in pairs(LEG) do
+            local part, source = model:FindFirstChild(name), dummy:FindFirstChild(name)
+            local mine, theirs = part and part:FindFirstChild(joint), source and source:FindFirstChild(joint)
+            if mine and theirs then
+                local copy = source:Clone()
+                for _, object in ipairs(copy:GetChildren()) do
+                    if not (object:IsA("SurfaceAppearance") or object:IsA("DataModelMesh")) then object:Destroy() end
+                end
+                loose(copy, preview)
+                glue(part, copy, mine.CFrame, theirs.CFrame, preview)
+                copy.Parent = folder
+                hide(part, preview)
+            end
+        end
     end
 
     local function dress(model, preview)
         restore(model)
         local head = model:FindFirstChild("Head")
-        local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
-        local root = model:FindFirstChild("HumanoidRootPart")
-        if not head or not torso or not root then return end
+        local humanoid = model:FindFirstChildOfClass("Humanoid")
+        if not head or not humanoid then return end
         local folder = make("Folder", { Name = "LunarisCosmetics" }, model)
-        local effects = not preview and not Library.LowMode
+        local token = tokens[model]
 
-        local function part(base, size, offset, color, material, shape)
-            local item = Instance.new("Part")
-            item.Size, item.Color, item.Material = size, color, material or Enum.Material.SmoothPlastic
-            if shape then item.Shape = shape end
-            item.CanCollide, item.CanTouch, item.CanQuery, item.Massless, item.CastShadow = false, false, false, true, false
-            item.CFrame = base.CFrame * offset
-            if preview then
-                item.Anchored = true
-            else
-                make("Weld", { Part0 = base, Part1 = item, C0 = offset }, item)
-            end
-            item.Parent = folder
-            return item
-        end
-        local function particles(target, color, rate, size, speed)
-            if not effects then return end
-            make("ParticleEmitter", { Color = ColorSequence.new(color), Rate = rate, Size = NumberSequence.new(size, 0),
-                Speed = NumberRange.new(speed), Lifetime = NumberRange.new(0.6, 1.2), LightEmission = 1,
-                SpreadAngle = Vector2.new(180, 180) }, target)
-        end
-
+        if worn.semcabeca then hideHeadItems(model, head, preview) end
         if worn.headless then
-            hide(head)
+            hide(head, preview)
             for _, child in ipairs(head:GetChildren()) do
-                if child:IsA("Decal") then hide(child) end
+                if child:IsA("Decal") then hide(child, preview) end
             end
         end
 
-        if worn.korblox then
-            local bone, dark = rgb(70, 75, 90), rgb(30, 32, 42)
-            local upper, lower = model:FindFirstChild("RightUpperLeg"), model:FindFirstChild("RightLowerLeg")
-            local leg = model:FindFirstChild("Right Leg")
-            if upper and lower then
-                hide(upper) hide(lower) hide(model:FindFirstChild("RightFoot"))
-                part(upper, v3(0.45, upper.Size.Y, 0.45), CFrame.new(), bone)
-                part(upper, v3(0.75, 0.35, 0.75), CFrame.new(0, -upper.Size.Y / 2, 0), dark)
-                part(lower, v3(0.3, lower.Size.Y + 0.3, 0.3), CFrame.new(0, -0.1, 0), bone)
-            elseif leg then
-                hide(leg)
-                part(leg, v3(0.45, 1, 0.45), CFrame.new(0, 0.5, 0), bone)
-                part(leg, v3(0.75, 0.35, 0.75), CFrame.new(0, 0, 0), dark)
-                part(leg, v3(0.3, 1, 0.3), CFrame.new(0, -0.5, 0), bone)
-            end
-        end
+        local any = worn.korblox
+        for key in pairs(ASSETS) do any = any or worn[key] end
+        if not any then return end
 
-        if worn.coroa then
-            local gold = rgb(255, 200, 40)
-            for x = -3, 3 do
-                for y = 0, (x % 3 == 0) and 3 or ((x % 2 == 0) and 1 or 2) do
-                    local block = part(head, v3(0.18, 0.18, 0.18), CFrame.new(x * 0.18, 0.72 + y * 0.18, -0.3), gold, Enum.Material.Neon)
-                    if x == 0 and y == 3 then particles(block, rgb(255, 230, 120), 6, 0.2, 1) end
-                    part(head, v3(0.18, 0.18, 0.18), CFrame.new(x * 0.18, 0.72 + y * 0.18, 0.3), gold, Enum.Material.Neon)
+        task.spawn(function()
+            local ok, err = pcall(function()
+                local dummy = official(humanoid)
+                -- o jogador pode ter clicado de novo enquanto carregava
+                if tokens[model] ~= token or folder.Parent ~= model then return end
+                if worn.korblox then addLeg(model, folder, dummy, preview) end
+                for _, child in ipairs(dummy:GetChildren()) do
+                    if child:IsA("Accessory") then addAccessory(model, folder, child, preview) end
                 end
-            end
-            part(head, v3(0.18, 0.18, 0.2), CFrame.new(0, 0.9, -0.34), rgb(230, 40, 60), Enum.Material.Neon)
-        end
-
-        if worn.chifres then
-            for _, side in ipairs({ -1, 1 }) do
-                for i = 0, 3 do
-                    local horn = part(head, v3(0.3 - i * 0.05, 0.35, 0.3 - i * 0.05),
-                        CFrame.new(side * (0.45 + i * 0.13), 0.55 + i * 0.25, 0) * CFrame.Angles(0, 0, math.rad(-side * (40 - i * 12))),
-                        rgb(45 + i * 50, 15, 15))
-                    if i == 3 and effects then
-                        make("Fire", { Size = 2, Heat = 6, Color = rgb(255, 120, 30), SecondaryColor = rgb(200, 30, 20) }, horn)
-                    end
-                end
-            end
-        end
-
-        if worn.aureola then
-            for i = 1, 20 do
-                local a = i / 20 * math.pi * 2
-                part(head, v3(0.3, 0.1, 0.12), CFrame.new(math.cos(a) * 0.8, 1.35, math.sin(a) * 0.8)
-                    * CFrame.Angles(0, -a + math.pi / 2, 0), rgb(255, 235, 140), Enum.Material.Neon)
-            end
-        end
-
-        if worn.asas then
-            for _, side in ipairs({ -1, 1 }) do
-                for i = 1, 6 do
-                    local feather = part(torso, v3(2.6 - i * 0.22, 0.28, 0.08),
-                        CFrame.new(side * (0.4 + (2.6 - i * 0.22) * 0.45), 1.2 - i * 0.38, 0.75)
-                            * CFrame.Angles(0, 0, math.rad(side * (38 - i * 9))),
-                        rgb(120, 180, 255):Lerp(rgb(200, 110, 255), i / 6), Enum.Material.Neon)
-                    if i == 1 then particles(feather, rgb(150, 200, 255), 8, 0.25, 0.5) end
-                end
-            end
-        end
-
-        if worn.aura then
-            particles(root, rgb(190, 160, 255), 25, 0.35, 3)
-        end
+            end)
+            if not ok then Library:Notify("Cosmetico nao carregou: " .. tostring(err), 10) end
+        end)
     end
 
     local panel, header = window(430, 330, "Meu perfil", 950)
+
+    -- ---------- animacao de abrir e fechar ----------
+    local TweenService = game:GetService("TweenService")
+    local wanted = {}
+    local function show(frame, open)
+        if wanted[frame] == open then return end
+        wanted[frame] = open
+        local scale = frame:FindFirstChild("PopScale") or make("UIScale", { Name = "PopScale" }, frame)
+        if open then
+            scale.Scale, frame.Rotation, frame.Visible = 0, -12, true
+            TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+            TweenService:Create(frame, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Rotation = 0 }):Play()
+            local stroke = frame:FindFirstChildOfClass("UIStroke")
+            if stroke then
+                stroke.Thickness = 8
+                TweenService:Create(stroke, TweenInfo.new(0.7, Enum.EasingStyle.Quint), { Thickness = 1.5 }):Play()
+            end
+            -- os botoes aparecem um depois do outro
+            local order = 0
+            for _, child in ipairs(frame:GetChildren()) do
+                if child:IsA("GuiButton") and child.Position.Y.Offset > 28 then
+                    local pop = child:FindFirstChild("RowScale") or make("UIScale", { Name = "RowScale" }, child)
+                    pop.Scale = 0
+                    TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
+                        0, false, 0.15 + order * 0.05), { Scale = 1 }):Play()
+                    order = order + 1
+                end
+            end
+        else
+            local tween = TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+                { Scale = 0 })
+            tween.Completed:Once(function()
+                if not wanted[frame] then frame.Visible = false end
+            end)
+            tween:Play()
+        end
+    end
 
     -- ---------- avatar 3D ----------
     local view = corner(make("ViewportFrame", { Position = UDim2.fromOffset(10, 34), Size = UDim2.fromOffset(200, 286),
@@ -21586,10 +21540,12 @@ function Library._InstallProfilePanel(Window)
         if doll then doll:Destroy() doll = nil end
         local character = player.Character
         if not character then return end
+        restore(character)
         local was = character.Archivable
         character.Archivable = true
         doll = character:Clone()
         character.Archivable = was
+        dress(character, false)
         if not doll then return end
         for _, object in ipairs(doll:GetDescendants()) do
             if object:IsA("BaseScript") or object:IsA("ModuleScript") or object:IsA("Sound") then
@@ -21627,7 +21583,7 @@ function Library._InstallProfilePanel(Window)
     for _, item in ipairs(LIST) do
         local id, name = item[1], item[2]
         local function caption() return (worn[id] and "[ON]  " or "[OFF]  ") .. name end
-        button(panel, caption(), 220, y, 200, 26, 951, function(self)
+        button(panel, caption(), 220, y, 200, 25, 951, function(self)
             worn[id] = (not worn[id]) or nil
             self.Text = caption()
             local saved = {}
@@ -21635,9 +21591,9 @@ function Library._InstallProfilePanel(Window)
             pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
             refresh()
         end)
-        y = y + 30
+        y = y + 29
     end
-    button(panel, "X", 402, 4, 22, 22, 952, function() panel.Visible = false end)
+    button(panel, "X", 402, 4, 22, 22, 952, function() show(panel, false) end)
 
     -- ---------- configuracoes ----------
     local config, configHeader = window(250, 190, "Configuracoes", 970)
@@ -21667,21 +21623,21 @@ function Library._InstallProfilePanel(Window)
         button(config, scale .. "%", 10 + (i - 1) * 78, 108, 72, 26, 971, function() Library:SetDPIScale(scale) end)
     end
     button(config, "Ligar / desligar modo leve", 10, 148, 230, 28, 971, function()
-        local toggle = Library.Toggles.LunarisModoLeve
-        if toggle then toggle:SetValue(not toggle.Value) end
+        Library.LowMode = not Library.LowMode
+        if Library.LowMode and Library.StopFireworks then Library:StopFireworks() end
+        pcall(function() writefile("LunarisModoLeve.txt", Library.LowMode and "1" or "0") end)
+        refresh()
+        Library:Notify(Library.LowMode and "Modo leve ligado" or "Modo leve desligado", 3)
     end)
-    button(config, "X", 222, 4, 22, 22, 972, function() config.Visible = false end)
+    button(config, "X", 222, 4, 22, 22, 972, function() show(config, false) end)
 
     -- ---------- menu do botao direito ----------
-    local menu = corner(make("Frame", { Visible = false, Size = UDim2.fromOffset(150, 72), BorderSizePixel = 0,
+    local menu = corner(make("Frame", { Visible = false, Size = UDim2.fromOffset(150, 40), BorderSizePixel = 0,
         ZIndex = 990 }, gui, { BackgroundColor3 = "BackgroundColor" }))
     make("UIStroke", { Thickness = 1 }, menu, { Color = "AccentColor" })
-    button(menu, "Favoritos", 6, 6, 138, 28, 991, function()
+    button(menu, "Configuracoes", 6, 6, 138, 28, 991, function()
         menu.Visible = false
-        if Library.FavoritesTab then Library.FavoritesTab:Show() end
-    end)
-    button(menu, "Configuracoes", 6, 38, 138, 28, 991, function()
-        menu.Visible, config.Visible = false, true
+        show(config, true)
     end)
 
     local function watch(tabButton)
@@ -21714,8 +21670,9 @@ function Library._InstallProfilePanel(Window)
             if (panel.Visible and inside(panel, input.Position)) or (config.Visible and inside(config, input.Position)) then
                 return
             end
-            panel.Visible = not panel.Visible
-            if panel.Visible then
+            local open = not wanted[panel]
+            show(panel, open)
+            if open then
                 local ok, err = pcall(preview)
                 if not ok then Library:Notify("Avatar 3D: " .. tostring(err), 15) end
             end
@@ -21760,6 +21717,7 @@ function Library._InstallProfilePanel(Window)
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if not Library.Toggled then
             panel.Visible, config.Visible, menu.Visible = false, false, false
+            wanted[panel], wanted[config] = false, false
         end
         if not panel.Visible then return end
         if drag ~= view then angle = angle + dt * 0.45 end
@@ -21770,6 +21728,13 @@ function Library._InstallProfilePanel(Window)
     Library:GiveSignal(player.CharacterAdded:Connect(function()
         task.wait(1.5)
         refresh()
+    end))
+    Library:GiveSignal(player.CharacterAppearanceLoaded:Connect(function()
+        task.defer(refresh)
+    end))
+    -- alguns jogos voltam a transparencia: reforca a cada quadro
+    Library:GiveSignal(RunService.RenderStepped:Connect(function()
+        for object in pairs(hidden) do object.Transparency = 1 end
     end))
     Library:OnUnload(function()
         if player.Character then restore(player.Character) end
@@ -21785,6 +21750,15 @@ do
     local CreateWindowBeforePanel = Library.CreateWindow
     Library.CreateWindow = function(self, WindowInfo)
         local Window = CreateWindowBeforePanel(self, WindowInfo)
+        -- esconde a aba de favoritos (a aba continua existindo para o script nao quebrar)
+        local addTab = Window.AddTab
+        Window.AddTab = function(window, ...)
+            local tab = addTab(window, ...)
+            local info = ...
+            local name = type(info) == "table" and info.Name or info
+            if type(name) == "string" and name:lower():find("favorit") then tab:SetVisible(false) end
+            return tab
+        end
         local ok, err = pcall(Library._InstallProfilePanel, Window)
         if not ok then
             warn("[Lunaris perfil] " .. tostring(err))
