@@ -2238,7 +2238,7 @@ function Library.FX.ripple(button)
 end
 
 Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
-    if Library.Unloaded or Library.Animations.Enabled == false then return end
+    if Library.Unloaded or Library.Animations.Enabled == false or Library.LowMode then return end
     Library.FX.clock += dt
     for object, item in Library.FX.items do
         if not object.Parent then
@@ -12290,6 +12290,25 @@ function Library:Notify(...)
         Data.SoundId = select(3, ...)
         Data.Volume = select(4, ...) or 3
     end
+    -- icone conforme o tipo do aviso
+    local kind = typeof(Info) == "table" and Info.Kind or nil
+    local styles = {
+        Info = { "info" }, Success = { "circle-check", Color3.fromRGB(90, 220, 130) },
+        Warning = { "triangle-alert", Color3.fromRGB(255, 200, 80) }, Error = { "circle-x", Color3.fromRGB(255, 95, 95) },
+    }
+    if not Data.Icon and not Data.BigIcon then
+        local style = kind and styles[kind] or { "bell" }
+        if Library:GetCustomIcon(style[1]) then
+            Data.Icon = style[1]
+            Data.IconColor = Data.IconColor or style[2] or "AccentColor"
+            if kind then
+                Data.Title = tostring(Info.Title or kind)
+            else
+                Data.Title = Data.Title or "Lunaris"
+            end
+        end
+    end
+
     -- Impede que o aviso de Line Lag seja duplicado enquanto ainda estiver ativo.
     local notificationText = (tostring(Data.Title or "") .. " " .. tostring(Data.Description or "")):lower():gsub("[^%w]", "")
     if notificationText:find("linelag", 1, true) then
@@ -12614,6 +12633,8 @@ function Library:Notify(...)
         Size = UDim2.fromScale(1, 1),
         Parent = TimerBar,
     })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = TimerBar })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = TimerFill })
 
     if typeof(Data.Time) == "Instance" then
         TimerFill.Size = UDim2.fromScale(0, 1)
@@ -18017,7 +18038,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     local colorMood, colorTime = "", 0
 
     local function burst(at: Vector2, text: string, color: Color3, count: number, reach: number?)
-        if Library.MascoteEscondido then return end
+        if Library.MascoteEscondido or Library.LowMode then return end
         for _ = 1, count do
             local particle = glyph(ScreenGui, text, at.X, at.Y, rng:NextInteger(11, 19), color, 850)
             local angle = rng:NextNumber(0, math.pi * 2)
@@ -18140,7 +18161,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
 
     local function startActivity(name: string?)
         local corner, size = hubRect()
-        local games = { "dance", "flip", "juggle", "chase" }
+        local games = { "dance", "flip", "juggle" }
         if corner then
             table.insert(games, "hide")
             table.insert(games, "hide")
@@ -18505,14 +18526,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                     spin = math.clamp(move.X * 0.2, -18, 18)
                 end
             end
-        elseif activity and activity.name == "chase" then
-            escape = nil
-            local move = pointer - position
-            climbing = move.Magnitude > 70
-            if climbing then
-                position += move.Unit * math.min(move.Magnitude - 70, 230 * dt)
-            end
-            spin = lerp(spin, climbing and math.clamp(move.X * 0.2, -18, 18) or 0, math.min(1, dt * 7))
         elseif perch then
             escape = nil
             local corner = hubRect()
@@ -20367,6 +20380,7 @@ function Library._InstallFireworks(ScreenGui)
 
     -- ---------- funcoes publicas ----------
     function Library:Fireworks(seconds)
+        if Library.LowMode then return end
         showEnds = math.max(showEnds, clock + (seconds or 30))
     end
     function Library:StopFireworks()
@@ -21231,6 +21245,150 @@ do
         local Window = CreateWindowBeforeProfile(self, WindowInfo)
         local ok, err = pcall(Library._ProfileCard, Window and Window.MainFrame)
         if not ok then warn("[Basalt perfil] " .. tostring(err)) end
+        return Window
+    end
+end
+
+-- ============================================================
+-- FAVORITOS + MODO LEVE
+function Library._InstallFavorites(Window)
+    if Library.FavoritesStarted or not Window then return end
+    Library.FavoritesStarted = true
+
+    local HttpService = game:GetService("HttpService")
+    local favorites = {}
+    pcall(function()
+        for _, id in ipairs(HttpService:JSONDecode(readfile("LunarisFavoritos.json"))) do
+            favorites[id] = true
+        end
+    end)
+    pcall(function() Library.LowMode = readfile("LunarisModoLeve.txt") == "1" end)
+
+    local function save()
+        local list = {}
+        for id in pairs(favorites) do table.insert(list, id) end
+        pcall(function() writefile("LunarisFavoritos.json", HttpService:JSONEncode(list)) end)
+    end
+
+    -- todas as opcoes liga/desliga do hub, menos a do proprio modo leve
+    local function options()
+        local list = {}
+        for id, toggle in pairs(Library.Toggles) do
+            if id ~= "LunarisModoLeve" then table.insert(list, { id = id, toggle = toggle }) end
+        end
+        table.sort(list, function(a, b) return tostring(a.id) < tostring(b.id) end)
+        return list
+    end
+
+    local function build()
+        local tab = Window:AddTab("Favoritos", "star")
+        local quick = tab:AddLeftGroupbox("Favoritos", "star")
+        local setup = tab:AddRightGroupbox("Ajustes", "settings")
+
+        setup:AddToggle("LunarisModoLeve", {
+            Text = "Modo leve",
+            Default = Library.LowMode == true,
+            Tooltip = "Desliga brilhos animados, particulas e fogos",
+            Callback = function(value)
+                Library.LowMode = value
+                if value and Library.StopFireworks then Library:StopFireworks() end
+                pcall(function() writefile("LunarisModoLeve.txt", value and "1" or "0") end)
+            end,
+        })
+
+        local labels, ids, buttons = {}, {}, {}
+        local picker, syncing, known = nil, false, -1
+
+        local function caption(id, toggle)
+            return (toggle.Value and "[ON]  " or "[OFF]  ") .. (labels[id] or tostring(id))
+        end
+
+        local function refreshButtons()
+            for id, toggle in pairs(Library.Toggles) do
+                if favorites[id] and not buttons[id] then
+                    local entry = { text = caption(id, toggle) }
+                    entry.button = quick:AddButton({ Text = entry.text, Func = function()
+                        local current = Library.Toggles[id]
+                        if current and not current.Disabled then current:SetValue(not current.Value) end
+                    end })
+                    buttons[id] = entry
+                end
+            end
+            for id, entry in pairs(buttons) do
+                local toggle = Library.Toggles[id]
+                entry.button:SetVisible(favorites[id] == true and toggle ~= nil)
+                if toggle then
+                    local text = caption(id, toggle)
+                    if text ~= entry.text then
+                        entry.text = text
+                        entry.button:SetText(text)
+                    end
+                end
+            end
+        end
+
+        local function refreshList()
+            local all = options()
+            if #all == known then return end
+            known = #all
+            local values, selected = {}, {}
+            labels, ids = {}, {}
+            for _, item in ipairs(all) do
+                local name = tostring(item.toggle.Text or item.id)
+                if ids[name] then name = name .. " (" .. tostring(item.id) .. ")" end
+                ids[name], labels[item.id] = item.id, name
+                table.insert(values, name)
+                if favorites[item.id] then selected[name] = true end
+            end
+            syncing = true
+            picker:SetValues(values)
+            picker:SetValue(selected)
+            syncing = false
+        end
+
+        picker = setup:AddDropdown("LunarisFavPick", {
+            Text = "Escolher favoritos",
+            Values = {},
+            Multi = true,
+            Searchable = true,
+            Callback = function(selected)
+                if syncing then return end
+                for name, id in pairs(ids) do
+                    favorites[id] = selected[name] and true or nil
+                end
+                save()
+                refreshButtons()
+            end,
+        })
+
+        while not Library.Unloaded do
+            refreshList()
+            refreshButtons()
+            task.wait(0.5)
+        end
+    end
+
+    -- espera o hub terminar de criar as abas, para Favoritos ficar por ultimo
+    task.spawn(function()
+        local last, stable, waited = -1, 0, 0
+        while stable < 3 and waited < 30 do
+            task.wait(0.5)
+            waited = waited + 0.5
+            local count = 0
+            for _ in pairs(Library.Toggles) do count = count + 1 end
+            stable = (count > 0 and count == last) and stable + 1 or 0
+            last = count
+        end
+        local ok, err = pcall(build)
+        if not ok then warn("[Lunaris favoritos] " .. tostring(err)) end
+    end)
+end
+
+do
+    local CreateWindowBeforeFavorites = Library.CreateWindow
+    Library.CreateWindow = function(self, WindowInfo)
+        local Window = CreateWindowBeforeFavorites(self, WindowInfo)
+        Library._InstallFavorites(Window)
         return Window
     end
 end
