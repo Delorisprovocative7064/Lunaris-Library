@@ -19633,6 +19633,13 @@ function Library._InstallHologram(ScreenGui, getColor)
         sayUntil = clock + (duration or 4)
     end
 
+    function Library.BotCelebrate(text)
+        if model then
+            say(text, 8)
+            danceUntil = clock + 20
+        end
+    end
+
     -- ---------- comandos ----------
     local function body()
         local character = player.Character
@@ -20018,6 +20025,169 @@ function Library._Beautify(MainFrame)
         for _, child in sidebar:GetChildren() do shine(child) end
         Library:GiveSignal(sidebar.ChildAdded:Connect(shine))
     end
+end
+
+-- ============================================================
+-- FOGOS DE ANO-NOVO: ceu 3D, contagem regressiva e show a meia-noite
+function Library._InstallFireworks(ScreenGui)
+    local rng = Random.new()
+    local rgb = Color3.fromRGB
+    local COLORS = { rgb(255, 80, 90), rgb(255, 205, 70), rgb(90, 220, 255), rgb(130, 255, 140),
+        rgb(200, 120, 255), rgb(255, 120, 200), rgb(255, 255, 255) }
+
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in props do object[key] = value end
+        object.Parent = parent
+        return object
+    end
+    local function pick() return COLORS[rng:NextInteger(1, #COLORS)] end
+
+    local showEnds, nextRocket, clock = 0, 0, 0
+    local live = {} -- tudo que esta no ceu
+
+    local function spot(position)
+        local part = make("Part", { Size = Vector3.new(0.8, 0.8, 0.8), Position = position, Anchored = true,
+            CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+            Material = Enum.Material.Neon, Shape = Enum.PartType.Ball }, workspace.CurrentCamera)
+        live[part] = true
+        return part
+    end
+    local function remove(part, after)
+        task.delay(after, function()
+            live[part] = nil
+            part:Destroy()
+        end)
+    end
+    local function emitter(part, color, props)
+        local base = { Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(color),
+            LightEmission = 1, LightInfluence = 0, Rate = 0 }
+        for key, value in props do base[key] = value end
+        return make("ParticleEmitter", base, part)
+    end
+
+    local function explode(position)
+        local color, second = pick(), pick()
+        local part = spot(position)
+        part.Transparency = 1
+        local big = rng:NextNumber(0.8, 1.4)
+        for index, tone in { color, second } do
+            local burst = emitter(part, tone, {
+                Lifetime = NumberRange.new(1.3, 2.4), Drag = 2.5, SpreadAngle = Vector2.new(180, 180),
+                Speed = NumberRange.new(55 * big / index, 70 * big / index),
+                Acceleration = Vector3.new(0, -14, 0),
+                Size = NumberSequence.new(3.2 * big, 0),
+            })
+            burst:Emit(if index == 1 then 160 else 70)
+        end
+        local flash = make("PointLight", { Color = color, Range = 60, Brightness = 6 }, part)
+        TweenService:Create(flash, TweenInfo.new(1.2), { Brightness = 0 }):Play()
+        remove(part, 3)
+    end
+
+    local function rocket()
+        local camera = workspace.CurrentCamera
+        local look = camera.CFrame.LookVector
+        local forward = math.atan2(look.X, look.Z) + rng:NextNumber(-0.9, 0.9) -- na frente da camera
+        local distance = rng:NextNumber(110, 200)
+        local start = camera.CFrame.Position + Vector3.new(math.sin(forward) * distance, -10, math.cos(forward) * distance)
+        local finish = start + Vector3.new(rng:NextNumber(-20, 20), rng:NextNumber(70, 120), rng:NextNumber(-20, 20))
+        local part = spot(start)
+        part.Color = pick()
+        local tail = emitter(part, rgb(255, 200, 110), { Rate = 90, Lifetime = NumberRange.new(0.3, 0.6),
+            Speed = NumberRange.new(0, 2), Size = NumberSequence.new(1.4, 0) })
+        local time = rng:NextNumber(0.9, 1.4)
+        TweenService:Create(part, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Position = finish }):Play()
+        task.delay(time, function()
+            if not live[part] or Library.Unloaded then return end
+            part.Transparency, tail.Enabled = 1, false
+            explode(finish)
+            remove(part, 0.8)
+        end)
+    end
+
+    -- ---------- textos na tela ----------
+    local counter = make("TextButton", {
+        AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(240, 36),
+        BorderSizePixel = 0, TextColor3 = Color3.new(1, 1, 1), TextSize = 16, Font = Enum.Font.GothamBold,
+        Visible = false, ZIndex = 855,
+    }, ScreenGui)
+    Library._Style(counter, 0.25)
+
+    local banner = make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.9, 0.18),
+        BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), TextScaled = true,
+        Font = Enum.Font.FredokaOne, TextStrokeTransparency = 0.3, Visible = false, ZIndex = 856,
+    }, ScreenGui)
+    local paint = make("UIGradient", { Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, rgb(255, 215, 80)), ColorSequenceKeypoint.new(0.5, rgb(255, 110, 200)),
+        ColorSequenceKeypoint.new(1, rgb(100, 230, 255)) }) }, banner)
+    local bannerScale = make("UIScale", {}, banner)
+    local bannerEnds = 0
+    local function announce(text, duration)
+        banner.Text, banner.Visible, bannerEnds = text, true, clock + duration
+        bannerScale.Scale = 0.2
+        TweenService:Create(bannerScale, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+            { Scale = 1 }):Play()
+    end
+
+    -- ---------- funcoes publicas ----------
+    function Library:Fireworks(seconds)
+        showEnds = math.max(showEnds, clock + (seconds or 30))
+    end
+    function Library:StopFireworks()
+        showEnds, banner.Visible = 0, false
+    end
+    -- a ordem importa: "parar fogos" precisa vir antes de "fogos"
+    Library:AddHoloCommand("parar fogos", "Parei o show.", function() Library:StopFireworks() end)
+    Library:AddHoloCommand("fogos", "Soltando os fogos! 🎆", function() Library:Fireworks(30) end)
+
+    -- ---------- meia-noite (hora do seu aparelho) ----------
+    local now = os.date("*t")
+    local year = if now.month == 12 then now.year + 1 else now.year
+    local midnight = os.time({ year = year, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
+    local celebrated, hideCounter = false, false
+    local function celebrate()
+        celebrated, counter.Visible = true, false
+        announce("FELIZ " .. year .. "! 🎆", 15)
+        Library:Fireworks(120)
+        if Library.BotCelebrate then Library.BotCelebrate("FELIZ ANO NOVO!! 🎆🥳") end
+    end
+    Library:GiveSignal(counter.Activated:Connect(function() hideCounter = true end))
+
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if Library.Unloaded then return end
+        clock += dt
+        local left = midnight - os.time()
+        if not celebrated and left <= 0 then
+            if left > -86400 then celebrate() else celebrated = true end
+        end
+        counter.Visible = not celebrated and not hideCounter and left <= 86400
+        if counter.Visible then
+            counter.Text = string.format("🎆 %d em %02d:%02d:%02d", year, left // 3600, left // 60 % 60, left % 60)
+            if left <= 10 then -- contagem gigante
+                counter.Visible = false
+                local text = tostring(left)
+                if banner.Text ~= text then announce(text, 1.2) end
+            end
+        end
+        if banner.Visible then
+            paint.Offset = Vector2.new(math.sin(clock * 2) * 0.5, 0)
+            if clock > bannerEnds then banner.Visible = false end
+        end
+        nextRocket -= dt
+        if clock < showEnds and nextRocket <= 0 then
+            nextRocket = rng:NextNumber(0.25, 0.8)
+            rocket()
+        end
+    end))
+
+    Library:OnUnload(function()
+        showEnds = 0
+        for part in live do part:Destroy() end
+        table.clear(live)
+    end)
 end
 
 function Library._InstallWardrobe()
@@ -20454,6 +20624,14 @@ function Library._InstallWardrobe()
         hologram(true)
     end
 
+    order += 1
+    local show = button(scroll, "🎆 Soltar fogos")
+    show.Size, show.LayoutOrder = UDim2.new(1, -6, 0, 30), order
+    Library:GiveSignal(show.Activated:Connect(function()
+        panel.Visible = false
+        if Library.Fireworks then Library:Fireworks(30) end
+    end))
+
     Library:GiveSignal(random.Activated:Connect(function()
         for key, list in { cor = COLORS, roupa = CLOTHES, oculos = GLASSES, chapeu = HATS, extra = EXTRAS } do
             style[key] = list[math.random(1, #list)][1]
@@ -20521,6 +20699,7 @@ local CreateWindowWithMascot = Library.CreateWindow
 Library.CreateWindow = function(self, WindowInfo)
     local Window = CreateWindowWithMascot(self, WindowInfo)
     Library._InstallWardrobe()
+    if Library.ScreenGui then Library._InstallFireworks(Library.ScreenGui) end
     if Window and Window.MainFrame then Library._Beautify(Window.MainFrame) end
     return Window
 end
