@@ -21700,14 +21700,28 @@ function Library._InstallProfilePanel(Window)
     end
 
     -- ---------- abrir pelo cartao ----------
+    -- confere a posicao do clique: funciona mesmo com outra camada por cima do cartao
     local card = Window.MainFrame:FindFirstChild("ProfileCard")
+    local function inside(object, point)
+        local at, size = object.AbsolutePosition, object.AbsoluteSize
+        return point.X >= at.X and point.X <= at.X + size.X and point.Y >= at.Y and point.Y <= at.Y + size.Y
+    end
     if card then
-        local open = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
-            ZIndex = 8 }, card)
-        Library:GiveSignal(open.Activated:Connect(function()
+        Library:GiveSignal(UIS.InputBegan:Connect(function(input)
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1
+                and input.UserInputType ~= Enum.UserInputType.Touch then return end
+            if not Library.Toggled or not inside(card, input.Position) then return end
+            if (panel.Visible and inside(panel, input.Position)) or (config.Visible and inside(config, input.Position)) then
+                return
+            end
             panel.Visible = not panel.Visible
-            if panel.Visible then preview() end
+            if panel.Visible then
+                local ok, err = pcall(preview)
+                if not ok then Library:Notify("Avatar 3D: " .. tostring(err), 15) end
+            end
         end))
+    else
+        Library:Notify("Cartao de perfil nao encontrado", 15)
     end
 
     -- ---------- arrastar janelas e girar o avatar ----------
@@ -21772,7 +21786,10 @@ do
     Library.CreateWindow = function(self, WindowInfo)
         local Window = CreateWindowBeforePanel(self, WindowInfo)
         local ok, err = pcall(Library._InstallProfilePanel, Window)
-        if not ok then warn("[Lunaris perfil] " .. tostring(err)) end
+        if not ok then
+            warn("[Lunaris perfil] " .. tostring(err))
+            task.delay(3, function() Library:Notify("Erro no painel de perfil: " .. tostring(err), 30) end)
+        end
         return Window
     end
 end
