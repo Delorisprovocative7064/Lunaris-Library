@@ -21326,7 +21326,8 @@ function Library._InstallProfilePanel(Window)
                 end
             end
         end
-        for _, item in ipairs(moved[model] or {}) do item.Parent = item:GetAttribute("LunarisMoved") and model or nil end
+        -- {objeto, pai original}; sem pai = foi criado por nos e sai
+        for _, entry in ipairs(moved[model] or {}) do entry[1].Parent = entry[2] end
         moved[model] = nil
     end
 
@@ -21371,7 +21372,7 @@ function Library._InstallProfilePanel(Window)
             if worn[item[1]] and ASSETS[item[1]] then table.insert(ids, tostring(ASSETS[item[1]])) end
         end
         description.HatAccessory = table.concat(ids, ",")
-        if worn.korblox then description.RightLeg = KORBLOX_LEG end
+        if worn.korblox and humanoid.RigType == Enum.HumanoidRigType.R15 then description.RightLeg = KORBLOX_LEG end
         table.insert(key, description.HatAccessory .. tostring(worn.korblox))
         key = table.concat(key, "|")
         if not cache[key] then
@@ -21419,25 +21420,6 @@ function Library._InstallProfilePanel(Window)
     local LEG = { RightUpperLeg = "RightHipRigAttachment", RightLowerLeg = "RightKneeRigAttachment",
         RightFoot = "RightAnkleRigAttachment" }
     local function addLeg(model, folder, dummy, preview)
-        if model:FindFirstChild("Right Leg") then -- R6
-            for _, child in ipairs(model:GetChildren()) do
-                if child:IsA("CharacterMesh") and child.BodyPart == Enum.BodyPart.RightLeg then
-                    moved[model] = moved[model] or {}
-                    table.insert(moved[model], child)
-                    child:SetAttribute("LunarisMoved", true)
-                    child.Parent = nil
-                end
-            end
-            for _, child in ipairs(dummy:GetChildren()) do
-                if child:IsA("CharacterMesh") and child.BodyPart == Enum.BodyPart.RightLeg then
-                    local mesh = child:Clone()
-                    mesh.Parent = model
-                    moved[model] = moved[model] or {}
-                    table.insert(moved[model], mesh) -- sem a marca: some no restore
-                end
-            end
-            return
-        end
         for name, joint in pairs(LEG) do
             local part, source = model:FindFirstChild(name), dummy:FindFirstChild(name)
             local mine, theirs = part and part:FindFirstChild(joint), source and source:FindFirstChild(joint)
@@ -21452,6 +21434,25 @@ function Library._InstallProfilePanel(Window)
                 hide(part, preview)
             end
         end
+    end
+
+    -- R6: troca a malha direto na perna (CharacterMesh colocado pelo cliente nem sempre aparece)
+    local function legR6(model, leg)
+        moved[model] = moved[model] or {}
+        local list = moved[model]
+        local function remove(item)
+            table.insert(list, { item, item.Parent })
+            item.Parent = nil
+        end
+        for _, child in ipairs(model:GetChildren()) do
+            if child:IsA("CharacterMesh") and child.BodyPart == Enum.BodyPart.RightLeg then remove(child) end
+        end
+        for _, child in ipairs(leg:GetChildren()) do
+            if child:IsA("DataModelMesh") then remove(child) end
+        end
+        local mesh = make("SpecialMesh", { MeshType = Enum.MeshType.FileMesh,
+            MeshId = "rbxassetid://101851696", TextureId = "rbxassetid://101851254" }, leg)
+        table.insert(list, { mesh })
     end
 
     local function dress(model, preview)
@@ -21470,16 +21471,28 @@ function Library._InstallProfilePanel(Window)
             end
         end
 
-        local any = worn.korblox
+        local rightLeg = model:FindFirstChild("Right Leg")
+        if worn.korblox and rightLeg then legR6(model, rightLeg) end
+
+        local any = worn.korblox and not rightLeg
         for key in pairs(ASSETS) do any = any or worn[key] end
         if not any then return end
 
         task.spawn(function()
             local ok, err = pcall(function()
-                local dummy = official(humanoid)
+                local built, dummy = pcall(official, humanoid)
+                if not built then
+                    for key, id in pairs(ASSETS) do
+                        if worn[key] and tokens[model] == token then
+                            addAccessory(model, folder, game:GetObjects("rbxassetid://" .. id)[1], preview)
+                        end
+                    end
+                    if worn.korblox and not rightLeg then error(dummy) end
+                    return
+                end
                 -- o jogador pode ter clicado de novo enquanto carregava
                 if tokens[model] ~= token or folder.Parent ~= model then return end
-                if worn.korblox then addLeg(model, folder, dummy, preview) end
+                if worn.korblox and not rightLeg then addLeg(model, folder, dummy, preview) end
                 for _, child in ipairs(dummy:GetChildren()) do
                     if child:IsA("Accessory") then addAccessory(model, folder, child, preview) end
                 end
@@ -21488,7 +21501,7 @@ function Library._InstallProfilePanel(Window)
         end)
     end
 
-    local panel, header = window(430, 330, "Meu perfil", 950)
+    local panel, header = window(430, 330, "Meu perfil v3", 950)
 
     -- ---------- animacao de abrir e fechar ----------
     local TweenService = game:GetService("TweenService")
