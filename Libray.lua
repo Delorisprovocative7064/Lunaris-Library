@@ -21497,11 +21497,11 @@ function Library._InstallProfilePanel(Window)
                     if child:IsA("Accessory") then addAccessory(model, folder, child, preview) end
                 end
             end)
-            if not ok then Library:Notify("Cosmetico nao carregou: " .. tostring(err), 10) end
+            if not ok then Library:Notify("Item failed to load", 3) end
         end)
     end
 
-    local panel, header = window(430, 330, "Meu perfil v4", 950)
+    local panel, header = window(430, 330, "Meu perfil", 950)
 
     -- ---------- animacao de abrir e fechar ----------
     local TweenService = game:GetService("TweenService")
@@ -21592,20 +21592,6 @@ function Library._InstallProfilePanel(Window)
     info(66, "Executor: " .. tostring(executor))
     info(90, "Cosmeticos (so voce ve)")
 
-    -- diz na tela o que realmente mudou no seu personagem
-    local function report()
-        local model = player.Character
-        local head = model and model:FindFirstChild("Head")
-        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-        if not head or not humanoid then return "personagem sem Head ou Humanoid" end
-        local leg = model:FindFirstChild("Right Leg") or model:FindFirstChild("RightUpperLeg")
-        local mesh = leg and leg:FindFirstChildOfClass("SpecialMesh")
-        return humanoid.RigType.Name .. " | cabeca transp. " .. head.Transparency
-            .. " | perna: " .. (leg and leg.Name or "nao achei")
-            .. " | malha: " .. (mesh and mesh.MeshId or "nenhuma")
-            .. " | modelo em " .. tostring(model.Parent)
-    end
-
     local y = 110
     for _, item in ipairs(LIST) do
         local id, name = item[1], item[2]
@@ -21617,11 +21603,10 @@ function Library._InstallProfilePanel(Window)
             for key in pairs(worn) do table.insert(saved, key) end
             pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
             local ok, err = pcall(refresh)
-            task.delay(1, function()
-                local text = ok and report() or ("erro: " .. tostring(err))
-                print("[Lunaris v4] " .. text)
-                Library:Notify(text, 15)
-            end)
+            local label = id == "semcabeca" and "Hide head items" or id == "korblox" and "Korblox"
+                or id == "headless" and "Headless" or id == "coroa" and "Crown" or id == "chifres" and "Fire horns"
+                or id == "gelo" and "Ice horns" or "Poison horns"
+            Library:Notify(ok and (label .. (worn[id] and " on" or " off")) or ("Error: " .. tostring(err)), 2)
         end)
         y = y + 29
     end
