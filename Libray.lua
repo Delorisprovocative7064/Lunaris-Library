@@ -17786,8 +17786,117 @@ getgenv().Library = Library
 -- animacao de recolher/abrir e notificacoes empilhadas.
 
 -- ============================================================
+-- ICONES: troca os emojis dos textos por icones Lucide.
+-- Se um icone nao carregar, o emoji original continua aparecendo.
+Library.EmojiIcons = {
+    ["🍪"] = { "cookie" }, ["⚽"] = { "volleyball", "circle-dot" }, ["⚙"] = { "settings" },
+    ["⭐"] = { "star" }, ["★"] = { "star" }, ["♥"] = { "heart" }, ["💢"] = { "angry", "flame" },
+    ["✦"] = { "sparkle", "sparkles" }, ["💦"] = { "droplets" }, ["♪"] = { "music" },
+    ["👑"] = { "crown" }, ["🧢"] = { "graduation-cap" }, ["🎉"] = { "party-popper" },
+    ["🥳"] = { "party-popper" }, ["🎆"] = { "sparkles" }, ["🌙"] = { "moon" },
+    ["💬"] = { "message-circle" }, ["➤"] = { "send-horizontal", "send" }, ["👋"] = { "hand" },
+    ["😂"] = { "laugh" }, ["💃"] = { "music" }, ["⬆"] = { "arrow-up" }, ["✋"] = { "anchor" },
+    ["🚀"] = { "rocket" }, ["📋"] = { "menu" }, ["❔"] = { "circle-help", "circle-question-mark", "help-circle" },
+    ["🎲"] = { "dices" }, ["↺"] = { "rotate-ccw" }, ["🚫"] = { "ban" }, ["🤖"] = { "bot" },
+}
+
+function Library._Iconify(object: any)
+    if not (object:IsA("TextLabel") or object:IsA("TextButton")) or object:GetAttribute("Iconified") then
+        return
+    end
+    object:SetAttribute("Iconified", true)
+
+    local image, padding, clean = nil, nil, nil
+
+    local function sync()
+        if not image then return end
+        local size = object.TextSize
+        image.Size = UDim2.fromOffset(size, size)
+        image.ImageColor3 = object.TextColor3
+        image.ImageTransparency = object.TextTransparency
+
+        if object.Text == "" then -- so o icone, centralizado
+            padding.PaddingLeft = UDim.new(0, 0)
+            image.AnchorPoint = Vector2.new(0.5, 0.5)
+            image.Position = UDim2.fromScale(0.5, 0.5)
+        else -- icone logo antes do texto
+            padding.PaddingLeft = UDim.new(0, size + 6)
+            image.AnchorPoint = Vector2.new(1, 0.5)
+            image.Position = if object.TextXAlignment == Enum.TextXAlignment.Left
+                then UDim2.new(0, -5, 0.5, 0)
+                else UDim2.new(0.5, -object.TextBounds.X / 2 - 5, 0.5, 0)
+        end
+    end
+
+    local function update()
+        local text = object.Text
+        if text == clean then
+            sync()
+            return
+        end
+
+        local found, first = nil, math.huge
+        for emoji in Library.EmojiIcons do
+            local at = string.find(text, emoji, 1, true)
+            if at and at < first then
+                found, first = emoji, at
+            end
+        end
+
+        local icon = nil
+        if found then
+            for _, name in Library.EmojiIcons[found] do
+                icon = Library:GetIcon(name)
+                if icon then break end
+            end
+        end
+
+        if not icon then
+            clean = nil
+            if image then
+                image.Visible = false
+                padding.PaddingLeft = UDim.new(0, 0)
+            end
+            return
+        end
+
+        if not image then
+            padding = Instance.new("UIPadding")
+            padding.Parent = object
+            image = Library:CreateIcon(icon, { Name = "EmojiIcon", ZIndex = object.ZIndex, Parent = object })
+        else
+            Library:ApplyIcon(image, icon)
+        end
+        image.Visible = true
+
+        for emoji in Library.EmojiIcons do
+            text = string.gsub(text, emoji, "")
+        end
+        text = string.gsub(text, "\u{FE0F}", "")
+        clean = string.match((string.gsub(text, "  +", " ")), "^%s*(.-)%s*$")
+
+        object:SetAttribute("Emoji", found)
+        object.Text = clean
+        sync()
+    end
+
+    for _, property in { "Text", "TextSize", "TextColor3", "TextTransparency", "TextBounds" } do
+        object:GetPropertyChangedSignal(property):Connect(if property == "Text" then update else sync)
+    end
+    update()
+end
+
+function Library._WatchIcons(root: Instance)
+    Library:GiveSignal(root.DescendantAdded:Connect(Library._Iconify))
+    for _, object in root:GetDescendants() do
+        Library._Iconify(object)
+    end
+end
+
+-- ============================================================
 -- MASCOTE BASALT: luazinha viva + animacoes de abrir/fechar
 function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
+    Library._WatchIcons(ScreenGui)
     local rng = Random.new()
     local WHITE = Color3.fromRGB(240, 244, 255)
     local SIZE = 56
@@ -19066,7 +19175,12 @@ function Library._InstallExtras(api)
         local night = now.hour >= 19 or now.hour < 6
         local wearing = level() < 3 and (night or Library.Gorro == true)
         gorro.Visible = wearing
-        hat.Text = if wearing then "" elseif level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
+        local hatText = if wearing then "" elseif level() >= 3 then "👑" elseif level() >= 1 then "🧢" else ""
+        if hat:GetAttribute("Wanted") ~= hatText then
+            hat:SetAttribute("Wanted", hatText)
+            hat.Text = hatText
+            hat.Visible = hatText ~= ""
+        end
 
         -- Ano-Novo
         local party = Library.Fogos or (now.month == 12 and now.day == 31) or (now.month == 1 and now.day == 1)
@@ -19667,6 +19781,8 @@ function Library._InstallHologram(ScreenGui, getColor)
     local send = chatButton("➤", 290, 149, 38)
 
     local function say(text, duration)
+        local lines = math.ceil((utf8.len(text) or #text) / 28)
+        bubble.Size = UDim2.fromOffset(260, math.clamp(20 + lines * 16, 54, 200))
         bubble.Text = text
         Library._Type(bubble)
         sayUntil = clock + (duration or 4)
@@ -19744,7 +19860,68 @@ function Library._InstallHologram(ScreenGui, getColor)
         { { " ajuda", " comandos" }, "me mata, pula, senta, levanta, anda, para, me gira, gira, dança, fica, segue, vai ali, some, fica verde, piada, horas, menu" },
     }
 
+    -- ---------- IA (Groq, plano gratuito) ----------
+    -- a chave NAO fica no codigo: digite no chat  chave gsk_...
+    local HttpService = game:GetService("HttpService")
+    local KEY_FILE, MODEL = "BasaltIA.txt", "openai/gpt-oss-20b"
+    local apiKey, thinking, history = "", false, {}
+    pcall(function() apiKey = string.match(readfile(KEY_FILE), "%S+") or "" end)
+
+    local function askAI(message)
+        local send = request or http_request or (syn and syn.request)
+        if not send then return say("Seu executor não deixa fazer pedidos HTTP.", 5) end
+        if apiKey == "" then
+            return say("Falta a chave. Crie uma grátis em console.groq.com/keys e digite: chave SUA_CHAVE", 10)
+        end
+        if thinking then return say("Calma, ainda estou pensando...", 3) end
+        thinking = true
+        say("Pensando...", 30)
+
+        local messages = { { role = "system", content = "Voce e o Lunaris Bot, um mascote simpatico dentro de um jogo. "
+            .. "Responda no idioma do usuario, em no maximo 200 caracteres, sem emojis e sem markdown." } }
+        for _, item in history do table.insert(messages, item) end
+        local question = { role = "user", content = message }
+        table.insert(messages, question)
+
+        task.spawn(function()
+            local ok, response = pcall(send, {
+                Url = "https://api.groq.com/openai/v1/chat/completions",
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["Authorization"] = "Bearer " .. apiKey },
+                Body = HttpService:JSONEncode({ model = MODEL, messages = messages,
+                    reasoning_effort = "low", max_completion_tokens = 600 }),
+            })
+            thinking = false
+            if Library.Unloaded then return end
+            if not ok or not response then return say("Não consegui conectar.", 4) end
+            local status = response.StatusCode
+            if status == 401 then return say("Chave inválida. Digite: chave SUA_CHAVE", 6) end
+            if status == 429 then return say("Acabou o limite grátis por agora. Tente mais tarde.", 6) end
+
+            local decoded, reply = pcall(function()
+                return HttpService:JSONDecode(response.Body).choices[1].message.content
+            end)
+            if not decoded or type(reply) ~= "string" or reply == "" then
+                return say("Deu erro na IA (código " .. tostring(status) .. ").", 5)
+            end
+            local cut = utf8.offset(reply, 301)
+            if cut then reply = string.sub(reply, 1, cut - 1) .. "..." end
+
+            table.insert(history, question)
+            table.insert(history, { role = "assistant", content = reply })
+            while #history > 8 do table.remove(history, 1) end
+            say(reply, math.clamp(#reply / 12, 5, 20))
+        end)
+    end
+
     local function answer(message)
+        local newKey = string.match(message, "^%s*[Cc]have%s+(%S+)%s*$")
+        if newKey then
+            apiKey = newKey
+            pcall(writefile, KEY_FILE, newKey)
+            return say("Chave salva! Pode perguntar.", 4)
+        end
+
         local text = string.lower(message)
         for from, to in { ["á"] = "a", ["ã"] = "a", ["â"] = "a", ["Ã"] = "a", ["é"] = "e", ["ê"] = "e",
             ["í"] = "i", ["ó"] = "o", ["ô"] = "o", ["ú"] = "u", ["ç"] = "c", ["Ç"] = "c" } do
@@ -19759,6 +19936,9 @@ function Library._InstallHologram(ScreenGui, getColor)
                 return
             end
         end
+        local _, words = string.gsub(message, "%S+", "")
+        if words > 4 then return askAI(message) end
+
         for name, color in COLOR_NAMES do
             if string.find(text, " " .. name, 1, true) then
                 override = color
@@ -19785,7 +19965,8 @@ function Library._InstallHologram(ScreenGui, getColor)
                 end
             end
         end
-        say(if #replies > 0 then table.concat(replies, " ") else "Ainda não sei fazer isso. Escreve: ajuda", 5)
+        if #replies == 0 then return askAI(message) end
+        say(table.concat(replies, " "), 5)
     end
 
     local function submit()
@@ -20708,7 +20889,7 @@ function Library._InstallWardrobe()
     local stroke = Body:FindFirstChildOfClass("UIStroke")
     local angry
     for _, child in Body:GetChildren() do
-        if child:IsA("TextLabel") and child.Text == "💢" then angry = child end
+        if child:IsA("TextLabel") and (child.Text == "💢" or child:GetAttribute("Emoji") == "💢") then angry = child end
     end
     local painted = false
 
@@ -20866,6 +21047,7 @@ function Library._InstallHoloSync()
         label.TextColor3, label.TextStrokeTransparency = Color3.new(1, 1, 1), 0.4
         label.Font, label.TextSize = Enum.Font.GothamBold, 13
         label.Parent = gui
+        Library._Iconify(label)
         gui.Parent = bot.parts.head
 
         model.Parent = workspace.CurrentCamera
