@@ -20393,7 +20393,7 @@ function Library._InstallFireworks(ScreenGui)
     -- ---------- meia-noite (hora do seu aparelho) ----------
     local now = os.date("*t")
     local year = if now.month == 12 then now.year + 1 else now.year
-    local midnight = os.time({ year = year, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
+    local midnight = DateTime.fromLocalTime(year, 1, 1, 0, 0, 0).UnixTimestamp
     local celebrated, hideCounter = false, false
     local function celebrate()
         celebrated, counter.Visible = true, false
@@ -21684,6 +21684,7 @@ function Library._InstallProfilePanel(Window)
                 return
             end
             local open = not wanted[panel]
+            Library.PlayClick()
             if open then
                 local screen = gui.AbsoluteSize
                 local at = card.AbsolutePosition - gui.AbsolutePosition
@@ -21783,6 +21784,43 @@ do
         if not ok then
             warn("[Lunaris perfil] " .. tostring(err))
             task.delay(3, function() Library:Notify("Erro no painel de perfil: " .. tostring(err), 30) end)
+        end
+        return Window
+    end
+end
+
+-- ============================================================
+-- SOM DE CLIQUE em todos os botoes do hub
+do
+    local sound = Instance.new("Sound")
+    sound.SoundId = "rbxasset://sounds/clickfast.wav"
+    sound.Volume, sound.PlaybackSpeed = 0.5, 1.1
+    local audio = game:GetService("SoundService")
+
+    function Library.PlayClick()
+        pcall(function() audio:PlayLocalSound(sound) end)
+    end
+
+    local hooked = setmetatable({}, { __mode = "k" })
+    local function hook(object)
+        if not object:IsA("GuiButton") or hooked[object] then return end
+        hooked[object] = true
+        Library:GiveSignal(object.Activated:Connect(function()
+            -- fundos de janela tambem sao botoes: esses ficam mudos
+            local size = object.AbsoluteSize
+            if size.X > 150 and size.Y > 80 then return end
+            Library.PlayClick()
+        end))
+    end
+
+    local CreateWindowBeforeSound = Library.CreateWindow
+    Library.CreateWindow = function(self, WindowInfo)
+        local Window = CreateWindowBeforeSound(self, WindowInfo)
+        local gui = Library.ScreenGui
+        if gui and not Library.ClickSoundStarted then
+            Library.ClickSoundStarted = true
+            for _, object in ipairs(gui:GetDescendants()) do hook(object) end
+            Library:GiveSignal(gui.DescendantAdded:Connect(hook))
         end
         return Window
     end
