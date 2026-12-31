@@ -21282,6 +21282,7 @@ function Library._InstallFavorites(Window)
 
     local function build()
         local tab = Window:AddTab("Favoritos", "star")
+        Library.FavoritesTab = tab
         local quick = tab:AddLeftGroupbox("Favoritos", "star")
         local setup = tab:AddRightGroupbox("Ajustes", "settings")
 
@@ -21292,6 +21293,7 @@ function Library._InstallFavorites(Window)
             Callback = function(value)
                 Library.LowMode = value
                 if value and Library.StopFireworks then Library:StopFireworks() end
+                if Library.RefreshCosmetics then Library.RefreshCosmetics() end
                 pcall(function() writefile("LunarisModoLeve.txt", value and "1" or "0") end)
             end,
         })
@@ -21389,6 +21391,388 @@ do
     Library.CreateWindow = function(self, WindowInfo)
         local Window = CreateWindowBeforeFavorites(self, WindowInfo)
         Library._InstallFavorites(Window)
+        return Window
+    end
+end
+
+-- ============================================================
+-- PAINEL DE PERFIL, COSMETICOS E MENU DO BOTAO DIREITO
+function Library._InstallProfilePanel(Window)
+    local gui = Library.ScreenGui
+    if Library.PanelStarted or not gui or not Window or not Window.MainFrame then return end
+    Library.PanelStarted = true
+
+    local Players = game:GetService("Players")
+    local UIS = game:GetService("UserInputService")
+    local RunService = game:GetService("RunService")
+    local HttpService = game:GetService("HttpService")
+    local player = Players.LocalPlayer
+    local rgb, v3 = Color3.fromRGB, Vector3.new
+
+    local function make(class, props, parent, theme)
+        local object = Instance.new(class)
+        for key, value in pairs(props) do object[key] = value end
+        if theme then
+            for property, color in pairs(theme) do object[property] = Library.Scheme[color] end
+            Library:AddToRegistry(object, theme)
+        end
+        object.Parent = parent
+        return object
+    end
+    local function corner(object, radius)
+        make("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, object)
+        return object
+    end
+    local function button(parent, text, x, y, w, h, z, action)
+        local item = corner(make("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+            Text = text, Font = Enum.Font.GothamMedium, TextSize = 12, BorderSizePixel = 0, ZIndex = z },
+            parent, { BackgroundColor3 = "MainColor", TextColor3 = "FontColor" }), 6)
+        Library:GiveSignal(item.Activated:Connect(function() action(item) end))
+        return item
+    end
+    local function window(w, h, title, z)
+        local frame = corner(make("TextButton", { Text = "", AutoButtonColor = false, Visible = false,
+            Size = UDim2.fromOffset(w, h), Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2),
+            BorderSizePixel = 0, ZIndex = z }, gui, { BackgroundColor3 = "BackgroundColor" }), 10)
+        make("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame, { Color = "AccentColor" })
+        local header = make("TextButton", { Text = "  " .. title, AutoButtonColor = false, BackgroundTransparency = 1,
+            Size = UDim2.new(1, -30, 0, 28), Font = Enum.Font.GothamBold, TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = z + 1 }, frame, { TextColor3 = "FontColor" })
+        return frame, header
+    end
+
+    -- ---------- cosmeticos (so voce ve) ----------
+    local LIST = { { "headless", "Headless" }, { "korblox", "Perna Korblox" }, { "coroa", "Coroa 8 bits" },
+        { "chifres", "Chifres de fogo" }, { "aureola", "Aureola" }, { "asas", "Asas neon" }, { "aura", "Aura de estrelas" } }
+    local worn = {}
+    pcall(function()
+        for _, id in ipairs(HttpService:JSONDecode(readfile("LunarisCosmeticos.json"))) do worn[id] = true end
+    end)
+
+    local function restore(model)
+        local folder = model:FindFirstChild("LunarisCosmetics")
+        if folder then folder:Destroy() end
+        for _, object in ipairs(model:GetDescendants()) do
+            local original = object:GetAttribute("LunarisOld")
+            if original ~= nil then
+                object.Transparency = original
+                object:SetAttribute("LunarisOld", nil)
+            end
+        end
+    end
+
+    local function hide(object)
+        if not object then return end
+        if object:GetAttribute("LunarisOld") == nil then object:SetAttribute("LunarisOld", object.Transparency) end
+        object.Transparency = 1
+    end
+
+    local function dress(model, preview)
+        restore(model)
+        local head = model:FindFirstChild("Head")
+        local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+        local root = model:FindFirstChild("HumanoidRootPart")
+        if not head or not torso or not root then return end
+        local folder = make("Folder", { Name = "LunarisCosmetics" }, model)
+        local effects = not preview and not Library.LowMode
+
+        local function part(base, size, offset, color, material, shape)
+            local item = Instance.new("Part")
+            item.Size, item.Color, item.Material = size, color, material or Enum.Material.SmoothPlastic
+            if shape then item.Shape = shape end
+            item.CanCollide, item.CanTouch, item.CanQuery, item.Massless, item.CastShadow = false, false, false, true, false
+            item.CFrame = base.CFrame * offset
+            if preview then
+                item.Anchored = true
+            else
+                make("Weld", { Part0 = base, Part1 = item, C0 = offset }, item)
+            end
+            item.Parent = folder
+            return item
+        end
+        local function particles(target, color, rate, size, speed)
+            if not effects then return end
+            make("ParticleEmitter", { Color = ColorSequence.new(color), Rate = rate, Size = NumberSequence.new(size, 0),
+                Speed = NumberRange.new(speed), Lifetime = NumberRange.new(0.6, 1.2), LightEmission = 1,
+                SpreadAngle = Vector2.new(180, 180) }, target)
+        end
+
+        if worn.headless then
+            hide(head)
+            for _, child in ipairs(head:GetChildren()) do
+                if child:IsA("Decal") then hide(child) end
+            end
+        end
+
+        if worn.korblox then
+            local bone, dark = rgb(70, 75, 90), rgb(30, 32, 42)
+            local upper, lower = model:FindFirstChild("RightUpperLeg"), model:FindFirstChild("RightLowerLeg")
+            local leg = model:FindFirstChild("Right Leg")
+            if upper and lower then
+                hide(upper) hide(lower) hide(model:FindFirstChild("RightFoot"))
+                part(upper, v3(0.45, upper.Size.Y, 0.45), CFrame.new(), bone)
+                part(upper, v3(0.75, 0.35, 0.75), CFrame.new(0, -upper.Size.Y / 2, 0), dark)
+                part(lower, v3(0.3, lower.Size.Y + 0.3, 0.3), CFrame.new(0, -0.1, 0), bone)
+            elseif leg then
+                hide(leg)
+                part(leg, v3(0.45, 1, 0.45), CFrame.new(0, 0.5, 0), bone)
+                part(leg, v3(0.75, 0.35, 0.75), CFrame.new(0, 0, 0), dark)
+                part(leg, v3(0.3, 1, 0.3), CFrame.new(0, -0.5, 0), bone)
+            end
+        end
+
+        if worn.coroa then
+            local gold = rgb(255, 200, 40)
+            for x = -3, 3 do
+                for y = 0, (x % 3 == 0) and 3 or ((x % 2 == 0) and 1 or 2) do
+                    local block = part(head, v3(0.18, 0.18, 0.18), CFrame.new(x * 0.18, 0.72 + y * 0.18, -0.3), gold, Enum.Material.Neon)
+                    if x == 0 and y == 3 then particles(block, rgb(255, 230, 120), 6, 0.2, 1) end
+                    part(head, v3(0.18, 0.18, 0.18), CFrame.new(x * 0.18, 0.72 + y * 0.18, 0.3), gold, Enum.Material.Neon)
+                end
+            end
+            part(head, v3(0.18, 0.18, 0.2), CFrame.new(0, 0.9, -0.34), rgb(230, 40, 60), Enum.Material.Neon)
+        end
+
+        if worn.chifres then
+            for _, side in ipairs({ -1, 1 }) do
+                for i = 0, 3 do
+                    local horn = part(head, v3(0.3 - i * 0.05, 0.35, 0.3 - i * 0.05),
+                        CFrame.new(side * (0.45 + i * 0.13), 0.55 + i * 0.25, 0) * CFrame.Angles(0, 0, math.rad(-side * (40 - i * 12))),
+                        rgb(45 + i * 50, 15, 15))
+                    if i == 3 and effects then
+                        make("Fire", { Size = 2, Heat = 6, Color = rgb(255, 120, 30), SecondaryColor = rgb(200, 30, 20) }, horn)
+                    end
+                end
+            end
+        end
+
+        if worn.aureola then
+            for i = 1, 20 do
+                local a = i / 20 * math.pi * 2
+                part(head, v3(0.3, 0.1, 0.12), CFrame.new(math.cos(a) * 0.8, 1.35, math.sin(a) * 0.8)
+                    * CFrame.Angles(0, -a + math.pi / 2, 0), rgb(255, 235, 140), Enum.Material.Neon)
+            end
+        end
+
+        if worn.asas then
+            for _, side in ipairs({ -1, 1 }) do
+                for i = 1, 6 do
+                    local feather = part(torso, v3(2.6 - i * 0.22, 0.28, 0.08),
+                        CFrame.new(side * (0.4 + (2.6 - i * 0.22) * 0.45), 1.2 - i * 0.38, 0.75)
+                            * CFrame.Angles(0, 0, math.rad(side * (38 - i * 9))),
+                        rgb(120, 180, 255):Lerp(rgb(200, 110, 255), i / 6), Enum.Material.Neon)
+                    if i == 1 then particles(feather, rgb(150, 200, 255), 8, 0.25, 0.5) end
+                end
+            end
+        end
+
+        if worn.aura then
+            particles(root, rgb(190, 160, 255), 25, 0.35, 3)
+        end
+    end
+
+    local panel, header = window(430, 330, "Meu perfil", 950)
+
+    -- ---------- avatar 3D ----------
+    local view = corner(make("ViewportFrame", { Position = UDim2.fromOffset(10, 34), Size = UDim2.fromOffset(200, 286),
+        BorderSizePixel = 0, ZIndex = 951, Ambient = rgb(200, 200, 210), LightColor = rgb(255, 255, 255),
+        Active = true }, panel, { BackgroundColor3 = "MainColor" }))
+    local world = make("WorldModel", {}, view)
+    local camera = make("Camera", { FieldOfView = 40 }, view)
+    view.CurrentCamera = camera
+    local doll, center, angle = nil, v3(), 0
+
+    local function preview()
+        if doll then doll:Destroy() doll = nil end
+        local character = player.Character
+        if not character then return end
+        local was = character.Archivable
+        character.Archivable = true
+        doll = character:Clone()
+        character.Archivable = was
+        if not doll then return end
+        for _, object in ipairs(doll:GetDescendants()) do
+            if object:IsA("BaseScript") or object:IsA("ModuleScript") or object:IsA("Sound") then
+                object:Destroy()
+            elseif object:IsA("BasePart") then
+                object.Anchored = true
+            end
+        end
+        doll.Parent = world
+        dress(doll, true)
+        local root = doll:FindFirstChild("HumanoidRootPart")
+        if root then center = root.Position end
+    end
+
+    local function refresh()
+        if player.Character then dress(player.Character, false) end
+        if panel.Visible then preview() end
+    end
+    Library.RefreshCosmetics = refresh
+
+    -- ---------- informacoes ----------
+    local executor = "desconhecido"
+    pcall(function() executor = (identifyexecutor or getexecutorname)() end)
+    local function info(y, text)
+        make("TextLabel", { Position = UDim2.fromOffset(220, y), Size = UDim2.fromOffset(200, 16), Text = text,
+            BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 951 }, panel, { TextColor3 = "FontColor" })
+    end
+    info(34, "Nome: " .. player.DisplayName)
+    info(50, "Usuario: @" .. player.Name)
+    info(66, "Executor: " .. tostring(executor))
+    info(90, "Cosmeticos (so voce ve)")
+
+    local y = 110
+    for _, item in ipairs(LIST) do
+        local id, name = item[1], item[2]
+        local function caption() return (worn[id] and "[ON]  " or "[OFF]  ") .. name end
+        button(panel, caption(), 220, y, 200, 26, 951, function(self)
+            worn[id] = (not worn[id]) or nil
+            self.Text = caption()
+            local saved = {}
+            for key in pairs(worn) do table.insert(saved, key) end
+            pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
+            refresh()
+        end)
+        y = y + 30
+    end
+    button(panel, "X", 402, 4, 22, 22, 952, function() panel.Visible = false end)
+
+    -- ---------- configuracoes ----------
+    local config, configHeader = window(250, 190, "Configuracoes", 970)
+
+    local function setColor(color)
+        Library.Scheme.AccentColor = color
+        Library:UpdateColorsUsingRegistry()
+    end
+    local function label(y2, text)
+        make("TextLabel", { Position = UDim2.fromOffset(10, y2), Size = UDim2.fromOffset(230, 16), Text = text,
+            BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 971 }, config, { TextColor3 = "FontColor" })
+    end
+    label(32, "Cor de destaque")
+    local colors = { rgb(124, 108, 255), rgb(80, 170, 255), rgb(60, 220, 170), rgb(255, 190, 60),
+        rgb(255, 90, 90), rgb(255, 110, 200), rgb(230, 230, 240) }
+    for i, color in ipairs(colors) do
+        local swatch = corner(make("TextButton", { Text = "", Position = UDim2.fromOffset(10 + (i - 1) * 33, 52),
+            Size = UDim2.fromOffset(26, 26), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 971 }, config), 13)
+        Library:GiveSignal(swatch.Activated:Connect(function()
+            setColor(color)
+            pcall(function() writefile("LunarisCor.txt", color:ToHex()) end)
+        end))
+    end
+    label(88, "Tamanho do hub")
+    for i, scale in ipairs({ 85, 100, 115 }) do
+        button(config, scale .. "%", 10 + (i - 1) * 78, 108, 72, 26, 971, function() Library:SetDPIScale(scale) end)
+    end
+    button(config, "Ligar / desligar modo leve", 10, 148, 230, 28, 971, function()
+        local toggle = Library.Toggles.LunarisModoLeve
+        if toggle then toggle:SetValue(not toggle.Value) end
+    end)
+    button(config, "X", 222, 4, 22, 22, 972, function() config.Visible = false end)
+
+    -- ---------- menu do botao direito ----------
+    local menu = corner(make("Frame", { Visible = false, Size = UDim2.fromOffset(150, 72), BorderSizePixel = 0,
+        ZIndex = 990 }, gui, { BackgroundColor3 = "BackgroundColor" }))
+    make("UIStroke", { Thickness = 1 }, menu, { Color = "AccentColor" })
+    button(menu, "Favoritos", 6, 6, 138, 28, 991, function()
+        menu.Visible = false
+        if Library.FavoritesTab then Library.FavoritesTab:Show() end
+    end)
+    button(menu, "Configuracoes", 6, 38, 138, 28, 991, function()
+        menu.Visible, config.Visible = false, true
+    end)
+
+    local function watch(tabButton)
+        if not tabButton:IsA("GuiButton") then return end
+        Library:GiveSignal(tabButton.InputBegan:Connect(function(input)
+            if input.UserInputType ~= Enum.UserInputType.MouseButton2 then return end
+            local at = tabButton.AbsolutePosition - gui.AbsolutePosition
+            menu.Position = UDim2.fromOffset(at.X + tabButton.AbsoluteSize.X + 6, at.Y)
+            menu.Visible = true
+        end))
+    end
+    local sidebar = Library.BasaltSidebar
+    if sidebar then
+        for _, child in ipairs(sidebar:GetChildren()) do watch(child) end
+        Library:GiveSignal(sidebar.ChildAdded:Connect(watch))
+    end
+
+    -- ---------- abrir pelo cartao ----------
+    local card = Window.MainFrame:FindFirstChild("ProfileCard")
+    if card then
+        local open = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+            ZIndex = 8 }, card)
+        Library:GiveSignal(open.Activated:Connect(function()
+            panel.Visible = not panel.Visible
+            if panel.Visible then preview() end
+        end))
+    end
+
+    -- ---------- arrastar janelas e girar o avatar ----------
+    local drag, from, origin = nil, nil, nil
+    local function pressed(input)
+        return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+    end
+    local function grab(handle, target)
+        Library:GiveSignal(handle.InputBegan:Connect(function(input)
+            if not pressed(input) then return end
+            drag, from, origin = target, input.Position, target ~= view and target.Position or angle
+        end))
+    end
+    grab(header, panel)
+    grab(configHeader, config)
+    grab(view, view)
+    Library:GiveSignal(UIS.InputChanged:Connect(function(input)
+        if not drag or (input.UserInputType ~= Enum.UserInputType.MouseMovement
+            and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+        local delta = input.Position - from
+        if drag == view then
+            angle = origin - delta.X * 0.012
+        else
+            drag.Position = origin + UDim2.fromOffset(delta.X, delta.Y)
+        end
+    end))
+    Library:GiveSignal(UIS.InputEnded:Connect(function(input)
+        if pressed(input) then drag = nil end
+    end))
+    Library:GiveSignal(UIS.InputBegan:Connect(function(input)
+        if pressed(input) and menu.Visible then
+            task.delay(0.2, function() menu.Visible = false end)
+        end
+    end))
+
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+        if not Library.Toggled then
+            panel.Visible, config.Visible, menu.Visible = false, false, false
+        end
+        if not panel.Visible then return end
+        if drag ~= view then angle = angle + dt * 0.45 end
+        local offset = v3(math.sin(angle) * 10, 1, -math.cos(angle) * 10)
+        camera.CFrame = CFrame.lookAt(center + offset, center + v3(0, 0.3, 0))
+    end))
+
+    Library:GiveSignal(player.CharacterAdded:Connect(function()
+        task.wait(1.5)
+        refresh()
+    end))
+    Library:OnUnload(function()
+        if player.Character then restore(player.Character) end
+    end)
+
+    refresh()
+    task.delay(6, function() -- depois que o tema salvo terminar de carregar
+        pcall(function() setColor(Color3.fromHex(readfile("LunarisCor.txt"))) end)
+    end)
+end
+
+do
+    local CreateWindowBeforePanel = Library.CreateWindow
+    Library.CreateWindow = function(self, WindowInfo)
+        local Window = CreateWindowBeforePanel(self, WindowInfo)
+        local ok, err = pcall(Library._InstallProfilePanel, Window)
+        if not ok then warn("[Lunaris perfil] " .. tostring(err)) end
         return Window
     end
 end
