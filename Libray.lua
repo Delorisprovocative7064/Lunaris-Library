@@ -18714,11 +18714,14 @@ function Library._InstallExtras(api)
         BackgroundColor3 = WHITE, BorderSizePixel = 0, Text = "", TextWrapped = true,
         TextColor3 = Color3.fromRGB(25, 30, 60), TextSize = 13, Font = Enum.Font.GothamBold, ZIndex = 860,
     }, screenGui)
-    make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
+    make("UICorner", { CornerRadius = UDim.new(0, 16) }, bubble)
+    Library._Style(bubble, 0.2)
+    bubble.TextColor3, bubble.Size = WHITE, UDim2.fromOffset(190, 40)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
         if not Library.Falas or Library.MascoteEscondido then return end -- falas desligadas
         bubble.Text, bubble.Visible = text, true
+        Library._Type(bubble)
         bubbleTime = duration or 2.2
         api.pop(2)
     end
@@ -19476,147 +19479,293 @@ end
 -- GUARDA-ROUPA DO MASCOTE
 -- Cole este bloco no seu arquivo, logo ACIMA da ultima linha "return Library"
 -- ============================================================
--- HOLOGRAMA: uma pessoa que te segue voando e conversa (tecla F)
+-- ESTILO: borda arco animada, fundo vivo e entrada com "pop"
+function Library._Style(object, transparency, live)
+    local rgb = Color3.fromRGB
+    local function make(class, props, parent)
+        local item = Instance.new(class)
+        for key, value in props do item[key] = value end
+        item.Parent = parent
+        return item
+    end
+    local function colors(a, b, c)
+        return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, b),
+            ColorSequenceKeypoint.new(1, c) })
+    end
+    local old = object:FindFirstChildOfClass("UIStroke")
+    if old then old:Destroy() end
+    if not object:FindFirstChildOfClass("UICorner") then
+        make("UICorner", { CornerRadius = UDim.new(0, 14) }, object)
+    end
+    object.BackgroundColor3 = if live then Color3.new(1, 1, 1) else rgb(14, 20, 40)
+    object.BackgroundTransparency = transparency
+
+    local stroke = make("UIStroke", { Thickness = 2, Color = Color3.new(1, 1, 1),
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
+    local border = make("UIGradient", { Color = colors(rgb(70, 220, 255), rgb(150, 100, 255), rgb(255, 110, 200)) }, stroke)
+    Library.FX.add(border, function(t) border.Rotation = (t * 90) % 360 end, true)
+
+    if live then -- so em janelas (em texto, o degrade escureceria as letras)
+        local back = make("UIGradient", { Color = colors(rgb(15, 35, 70), rgb(45, 22, 80), rgb(10, 55, 75)) }, object)
+        Library.FX.add(back, function(t)
+            back.Rotation = (t * 25) % 360
+            back.Offset = Vector2.new(math.sin(t * 0.7) * 0.3, 0)
+        end, true)
+        object.ClipsDescendants = true
+        for i = 1, 12 do -- bolhinhas de luz subindo
+            local size = 3 + i % 4
+            local dot = make("Frame", { Size = UDim2.fromOffset(size, size), BorderSizePixel = 0,
+                BackgroundColor3 = rgb(130, 220, 255), BackgroundTransparency = 0.55, ZIndex = object.ZIndex }, object)
+            make("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+            Library.FX.add(dot, function(t)
+                local rise = (i * 0.137 + t * (0.04 + (i % 5) * 0.012)) % 1
+                dot.Position = UDim2.fromScale((i * 0.381) % 1 + math.sin(t + i) * 0.02, 1 - rise)
+            end, true)
+        end
+    end
+
+    local scale = make("UIScale", {}, object)
+    Library:GiveSignal(object:GetPropertyChangedSignal("Visible"):Connect(function()
+        if object.Visible then
+            scale.Scale = 0.7
+            TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+                { Scale = 1 }):Play()
+        end
+    end))
+end
+
+-- texto aparecendo letra por letra
+function Library._Type(label)
+    label.MaxVisibleGraphemes = 0
+    TweenService:Create(label, TweenInfo.new(math.min(1.6, #label.Text * 0.025), Enum.EasingStyle.Linear),
+        { MaxVisibleGraphemes = #label.Text }):Play()
+end
+
+-- comandos proprios: Library:AddHoloCommand("frase", "resposta", function() end)
+Library.HoloCommands = {}
+function Library:AddHoloCommand(trigger, reply, callback)
+    table.insert(Library.HoloCommands, { trigger = string.lower(trigger), reply = reply, callback = callback })
+end
+
+-- ============================================================
+-- HOLOGRAMA: uma pessoa que te segue voando, conversa e obedece (tecla F)
 function Library._InstallHologram(ScreenGui, getColor)
     local rng = Random.new()
     local player = Library.LocalPlayer
     local rgb = Color3.fromRGB
     local WHITE = Color3.new(1, 1, 1)
+    local V = Vector3.new
 
-    local model, highlight = nil, nil
-    local parts = {}
-    local position, stayAt = nil, nil
-    local yaw, clock, waveUntil, danceUntil, sayUntil = 0, 0, 0, 0, 0
+    local model, highlight, light = nil, nil, nil
+    local parts, limbs = {}, {}
+    local position, stayAt, override, zap = nil, nil, nil, nil
+    local yaw, clock, waveUntil, danceUntil, sayUntil, spinUntil, hideUntil = 0, 0, 0, 0, 0, 0, 0
 
     local function make(class, props, parent)
         local object = Instance.new(class)
-        for key, value in props do
-            object[key] = value
-        end
+        for key, value in props do object[key] = value end
         object.Parent = parent
         return object
     end
-    local function gui(class, props)
-        local object = make(class, props, ScreenGui)
-        make("UICorner", { CornerRadius = UDim.new(0, 8) }, object)
+    local function corner(object, radius)
+        make("UICorner", { CornerRadius = UDim.new(0, radius or 10) }, object)
         return object
     end
 
-    -- ---------- balao, aviso [F] e janela de conversa ----------
-    local bubble = gui("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(220, 46), Visible = false,
-        BackgroundColor3 = rgb(15, 25, 45), BackgroundTransparency = 0.15, BorderSizePixel = 0,
-        TextColor3 = rgb(200, 245, 255), TextSize = 14, TextWrapped = true, Text = "",
-        Font = Enum.Font.GothamBold, ZIndex = 865,
-    })
-    local prompt = gui("TextButton", {
-        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(100, 30), Visible = false,
-        BackgroundColor3 = rgb(15, 25, 45), BorderSizePixel = 0, TextColor3 = WHITE,
-        TextSize = 14, Text = "[F] Falar", Font = Enum.Font.GothamBold, ZIndex = 864,
-    })
-    local chat = gui("Frame", {
+    -- ---------- balao, aviso e janela de conversa ----------
+    local bubble = corner(make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 54), Visible = false,
+        BorderSizePixel = 0, TextColor3 = rgb(205, 245, 255), TextSize = 14, TextWrapped = true,
+        Text = "", Font = Enum.Font.GothamBold, ZIndex = 865,
+    }, ScreenGui), 16)
+    Library._Style(bubble, 0.2)
+    local prompt = corner(make("TextButton", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 32), Visible = false,
+        BorderSizePixel = 0, TextColor3 = WHITE, TextSize = 14, Text = "💬 [F] Falar",
+        Font = Enum.Font.GothamBold, ZIndex = 864,
+    }, ScreenGui), 16)
+    Library._Style(prompt, 0.2)
+    local chat = corner(make("Frame", {
         AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90),
-        Size = UDim2.fromOffset(320, 188), Visible = false, Active = true,
-        BackgroundColor3 = rgb(15, 25, 45), BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 875,
-    })
+        Size = UDim2.fromOffset(340, 196), Visible = false, Active = true, BorderSizePixel = 0, ZIndex = 875,
+    }, ScreenGui), 18)
+    Library._Style(chat, 0.25, true)
+
     local function chatButton(text, x, y, w)
-        local button = make("TextButton", {
+        local button = corner(make("TextButton", {
             Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 30), Text = text,
-            BackgroundColor3 = rgb(35, 65, 100), BorderSizePixel = 0, TextColor3 = WHITE,
-            TextSize = 13, Font = Enum.Font.GothamBold, ZIndex = 876,
-        }, chat)
-        make("UICorner", { CornerRadius = UDim.new(0, 7) }, button)
+            BackgroundColor3 = rgb(70, 120, 190), BackgroundTransparency = 0.55, BorderSizePixel = 0,
+            TextColor3 = WHITE, TextSize = 13, Font = Enum.Font.GothamBold, ZIndex = 876,
+        }, chat), 15)
+        local function fade(value)
+            TweenService:Create(button, TweenInfo.new(0.15), { BackgroundTransparency = value }):Play()
+        end
+        Library:GiveSignal(button.MouseEnter:Connect(function() fade(0.15) end))
+        Library:GiveSignal(button.MouseLeave:Connect(function() fade(0.55) end))
         return button
     end
 
+    make("TextLabel", {
+        Position = UDim2.fromOffset(16, 8), Size = UDim2.fromOffset(250, 24), BackgroundTransparency = 1,
+        Text = "✨ Holograma  •  online", TextColor3 = rgb(180, 235, 255), TextSize = 14,
+        Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 876,
+    }, chat)
+    local close = chatButton("X", 298, 6, 30)
+    close.Modal = true -- libera o mouse enquanto a conversa esta aberta
+
+    local box = corner(make("TextBox", {
+        Position = UDim2.fromOffset(12, 148), Size = UDim2.fromOffset(270, 36), Text = "",
+        PlaceholderText = "Manda um comando...", PlaceholderColor3 = rgb(140, 170, 210),
+        ClearTextOnFocus = false, BackgroundColor3 = rgb(8, 14, 30), BackgroundTransparency = 0.25,
+        BorderSizePixel = 0, TextColor3 = WHITE, TextSize = 14, Font = Enum.Font.Gotham, ZIndex = 876,
+    }, chat), 18)
+    local glow = make("UIStroke", { Thickness = 1, Color = rgb(90, 160, 220),
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+    local function focus(thickness, color)
+        TweenService:Create(glow, TweenInfo.new(0.2), { Thickness = thickness, Color = color }):Play()
+    end
+    Library:GiveSignal(box.Focused:Connect(function() focus(3, rgb(90, 240, 255)) end))
+    local send = chatButton("➤", 290, 149, 38)
+
     local function say(text, duration)
         bubble.Text = text
+        Library._Type(bubble)
         sayUntil = clock + (duration or 4)
     end
 
+    -- ---------- comandos ----------
+    local function body()
+        local character = player.Character
+        if not character then return nil, nil end
+        return character:FindFirstChildOfClass("Humanoid"), character:FindFirstChild("HumanoidRootPart")
+    end
+    local function setStay(stay)
+        stayAt = if stay then position else nil
+    end
     local jokes = {
         "Por que o livro de matemática ficou triste? Tinha muitos problemas.",
         "O que o zero disse pro oito? Belo cinto!",
         "Por que o computador foi ao médico? Pegou um vírus.",
     }
+    local COLOR_NAMES = { vermelh = rgb(255, 60, 80), verde = rgb(60, 255, 130), azul = rgb(60, 150, 255),
+        rosa = rgb(255, 90, 190), roxo = rgb(170, 90, 255), amarel = rgb(255, 220, 60), branc = WHITE }
 
-    local follow -- botao que alterna seguir/ficar
-    local function setStay(stay)
-        stayAt = if stay then position else nil
-        follow.Text = if stay then "Me segue" else "Fica aqui"
-        say(if stay then "Beleza, fico te esperando aqui." else "Tô indo atrás de você!")
-    end
+    -- { {palavras}, resposta, acao(humanoid, root) }  o espaco antes evita pegar no meio da palavra
+    local COMMANDS = {
+        { { " nao me mat" }, "Ufa! Não vou fazer isso." },
+        { { " me mat", " me reset", " resetar ", " reseta " }, "Pode deixar... resetando seu personagem!", function(humanoid)
+            zap = clock + 1.2
+            task.delay(1.2, function()
+                if humanoid.Parent then
+                    humanoid.Health = 0
+                    humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+                end
+            end)
+        end },
+        { { " pula", " pule" }, "Pulando!", function(humanoid) humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end },
+        { { " senta", " sente " }, "Sentando.", function(humanoid) humanoid.Sit = true end },
+        { { " levanta", " levante" }, "De pé!", function(humanoid)
+            humanoid.Sit = false
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end },
+        { { " anda", " ande " }, "Andando pra frente.", function(humanoid, root)
+            humanoid:MoveTo(root.Position + root.CFrame.LookVector * 30)
+        end },
+        { { " para ", " pare " }, "Parei.", function(humanoid, root) humanoid:MoveTo(root.Position) end },
+        { { " me gira", " me roda" }, "Uiii!", function(_, root)
+            task.spawn(function()
+                for _ = 1, 30 do
+                    if not root.Parent then return end
+                    root.CFrame *= CFrame.Angles(0, math.pi / 15, 0)
+                    task.wait(0.02)
+                end
+            end)
+        end },
+        { { " gira", " roda" }, "Olha o giro!", function() spinUntil = clock + 2 end },
+        { { " danc" }, "Olha esse passo!", function() danceUntil = clock + 5 end },
+        { { " acena", " tchauzinho", " oi ", " ola ", " eae ", " salve " }, "Oi! Tudo certo?", function() waveUntil = clock + 3 end },
+        { { " fica ", " fique ", " espera" }, "Te espero aqui.", function() setStay(true) end },
+        { { " segue", " siga", " vem " }, "Tô indo!", function() setStay(false) end },
+        { { " vai ali", " vai la", " vai pra la" }, "Indo pra onde você apontou.", function()
+            stayAt = player:GetMouse().Hit.Position + V(0, 4, 0)
+        end },
+        { { " some ", " sumir", " esconde" }, "Sumindo por 5 segundos...", function() hideUntil = clock + 5 end },
+        { { " piada" }, function() return jokes[rng:NextInteger(1, #jokes)] end },
+        { { " hora" }, function() return "Agora são " .. os.date("%H:%M") .. "." end },
+        { { " menu", " hub" }, "Pronto!", function() Library:Toggle() end },
+        { { " tchau", " ate mais" }, "Até mais!", function() chat.Visible = false end },
+        { { " ajuda", " comandos" }, "me mata, pula, senta, levanta, anda, para, me gira, gira, dança, fica, segue, vai ali, some, fica verde, piada, horas, menu" },
+    }
 
-    -- respostas simples por palavra-chave (nao e uma IA)
     local function answer(message)
         local text = string.lower(message)
-        local function has(...)
-            for _, word in { ... } do
-                if string.find(text, word, 1, true) then return true end
+        for from, to in { ["á"] = "a", ["ã"] = "a", ["â"] = "a", ["Ã"] = "a", ["é"] = "e", ["ê"] = "e",
+            ["í"] = "i", ["ó"] = "o", ["ô"] = "o", ["ú"] = "u", ["ç"] = "c", ["Ç"] = "c" } do
+            text = string.gsub(text, from, to)
+        end
+        text = " " .. string.gsub(text, "[%p%s]+", " ") .. " "
+
+        for _, custom in Library.HoloCommands do
+            if string.find(string.lower(message), custom.trigger, 1, true) then
+                say(custom.reply)
+                Library:SafeCallback(custom.callback)
+                return
             end
-            return false
         end
-        if has("piada") then
-            say(jokes[rng:NextInteger(1, #jokes)], 6)
-        elseif has("hora") then
-            say("Agora são " .. os.date("%H:%M") .. ".")
-        elseif has("danç", "danc") then
-            danceUntil = clock + 5
-            say("Olha esse passo!")
-        elseif has("fica", "espera", "para") then
-            setStay(true)
-        elseif has("segue", "vem") then
-            setStay(false)
-        elseif has("nome", "quem") then
-            say("Sou o holograma do Basalt, seu parceiro.")
-        elseif has("menu", "hub") then
-            say("Pronto!")
-            Library:Toggle()
-        elseif has("tchau", "flw", "falou") then
-            say("Até mais!", 2)
-            chat.Visible = false
-        elseif has("oi", "ola", "olá", "eae", "salve") then
-            waveUntil = clock + 3
-            say("Oi, " .. player.DisplayName .. "! Tudo certo?")
-        else
-            say("Não entendi. Tenta: piada, horas, dança, fica, segue ou menu.", 5)
+        for name, color in COLOR_NAMES do
+            if string.find(text, " " .. name, 1, true) then
+                override = color
+                say("Mudei de cor!")
+                return
+            end
         end
+
+        local replies, used = {}, {}
+        for _, command in COMMANDS do
+            for _, word in command[1] do
+                local at = string.find(text, word, 1, true)
+                if at then
+                    local reply, action = command[2], command[3]
+                    if type(reply) == "function" then reply = reply() end
+                    table.insert(replies, reply)
+                    if action then
+                        local humanoid, root = body()
+                        if humanoid and root then action(humanoid, root) end
+                    end
+                    -- tira o trecho ja entendido para nao repetir em outro comando
+                    text = string.sub(text, 1, at - 1) .. " " .. string.sub(text, at + #word)
+                    break
+                end
+            end
+        end
+        say(if #replies > 0 then table.concat(replies, " ") else "Ainda não sei fazer isso. Escreve: ajuda", 5)
     end
 
-    local box = make("TextBox", {
-        Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(260, 32), Text = "",
-        PlaceholderText = "Fala comigo... (Enter envia)", ClearTextOnFocus = false,
-        BackgroundColor3 = rgb(25, 40, 65), BorderSizePixel = 0, TextColor3 = WHITE,
-        TextSize = 13, Font = Enum.Font.Gotham, ZIndex = 876,
-    }, chat)
-    make("UICorner", { CornerRadius = UDim.new(0, 7) }, box)
-
-    local close = chatButton("X", 278, 11, 32)
-    close.Modal = true -- libera o mouse enquanto a conversa esta aberta
-    local hello = chatButton("Oi!", 10, 52, 145)
-    local joke = chatButton("Conta uma piada", 165, 52, 145)
-    local hours = chatButton("Que horas são?", 10, 90, 145)
-    local dance = chatButton("Dança", 165, 90, 145)
-    follow = chatButton("Fica aqui", 10, 128, 145)
-    local menu = chatButton("Abre o menu", 165, 128, 145)
-
-    for button, message in { [hello] = "oi", [joke] = "piada", [hours] = "hora", [dance] = "dança", [menu] = "menu" } do
-        Library:GiveSignal(button.Activated:Connect(function() answer(message) end))
-    end
-    Library:GiveSignal(follow.Activated:Connect(function() setStay(stayAt == nil) end))
-    Library:GiveSignal(close.Activated:Connect(function() chat.Visible = false end))
-    Library:GiveSignal(box.FocusLost:Connect(function(enter)
-        if enter and box.Text ~= "" then
-            answer(box.Text)
+    local function submit()
+        if box.Text ~= "" then
+            local message = box.Text
             box.Text = ""
+            answer(message)
         end
+    end
+    Library:GiveSignal(send.Activated:Connect(submit))
+    Library:GiveSignal(box.FocusLost:Connect(function(enter)
+        focus(1, rgb(90, 160, 220))
+        if enter then submit() end
     end))
+    for i, item in { { "👋 Oi", "oi" }, { "😂 Piada", "piada" }, { "💃 Dança", "dança" }, { "⬆ Pula", "pula" },
+        { "✋ Fica", "fica" }, { "🚀 Segue", "segue" }, { "📋 Menu", "menu" }, { "❔ Ajuda", "ajuda" } } do
+        local column, row = (i - 1) % 3, (i - 1) // 3
+        local button = chatButton(item[1], 12 + column * 108, 38 + row * 36, 100)
+        Library:GiveSignal(button.Activated:Connect(function() answer(item[2]) end))
+    end
+    Library:GiveSignal(close.Activated:Connect(function() chat.Visible = false end))
 
     local function talk()
         chat.Visible = not chat.Visible
         if chat.Visible then
             waveUntil = clock + 2
-            say("Oi! Pode falar.")
+            say("Oi, " .. player.DisplayName .. "! O que eu faço?")
         end
     end
     Library:GiveSignal(prompt.Activated:Connect(talk))
@@ -19630,46 +19779,80 @@ function Library._InstallHologram(ScreenGui, getColor)
         local object = make("Part", {
             Name = name, Size = size, Anchored = true, CanCollide = false, CanQuery = false,
             CanTouch = false, CastShadow = false, Material = Enum.Material.Neon,
-            Transparency = transparency or 0.5,
+            Transparency = transparency or 0.55,
         }, model)
         if shape then object.Shape = shape end
         parts[name] = object
         return object
     end
+    local function ball(name, diameter, transparency)
+        return part(name, V(diameter, diameter, diameter), Enum.PartType.Ball, transparency)
+    end
+    -- membro arredondado: cilindro entre duas juntas + bolinha na ponta
+    local function limb(name, thick)
+        part(name, V(1, thick, thick), Enum.PartType.Cylinder)
+        ball(name .. "Joint", thick)
+    end
+    local function place(name, from, to)
+        local object = parts[name]
+        local length = (to - from).Magnitude
+        object.Size = V(length, object.Size.Y, object.Size.Z)
+        object.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+        parts[name .. "Joint"].CFrame = CFrame.new(to)
+    end
 
     local function destroy()
         if model then model:Destroy() end
-        if highlight then highlight:Destroy() end
-        model, highlight, position, stayAt = nil, nil, nil, nil
+        model, highlight, light, position, stayAt, override, zap = nil, nil, nil, nil, nil, nil, nil
         parts = {}
         bubble.Visible, prompt.Visible, chat.Visible = false, false, false
     end
 
     local function build()
         model = make("Model", { Name = "BasaltHologram" }, workspace.CurrentCamera)
-        part("torso", Vector3.new(1.7, 1.9, 0.9))
-        part("head", Vector3.new(1.4, 1.4, 1.4), Enum.PartType.Ball, 0.4)
-        for _, name in { "armL", "armR" } do part(name, Vector3.new(0.6, 1.9, 0.6)) end
-        for _, name in { "legL", "legR" } do part(name, Vector3.new(0.7, 1.8, 0.7), nil, 0.6) end
-        for _, name in { "eyeL", "eyeR" } do part(name, Vector3.new(0.18, 0.26, 0.1), nil, 0).Color = WHITE end
-        part("mouth", Vector3.new(0.5, 0.08, 0.1), nil, 0).Color = WHITE
-        part("ring", Vector3.new(0.08, 2.6, 2.6), Enum.PartType.Cylinder, 0.65)
-        part("scan", Vector3.new(0.04, 2.8, 2.8), Enum.PartType.Cylinder, 0.85)
-        highlight = make("Highlight", { Adornee = model, FillTransparency = 1,
+        ball("head", 1.15, 0.4)
+        ball("hairTop", 1.2, 0.6)
+        ball("hairBack", 1.05, 0.6)
+        ball("nose", 0.14, 0.35)
+        for _, name in { "eyeL", "eyeR" } do ball(name, 0.16, 0).Color = WHITE end
+        for _, name in { "browL", "browR" } do part(name, V(0.24, 0.05, 0.05), nil, 0.1).Color = WHITE end
+        part("mouth", V(0.34, 0.06, 0.06), nil, 0).Color = WHITE
+        for _, side in { "L", "R" } do
+            limb("upperArm" .. side, 0.42)
+            limb("foreArm" .. side, 0.34)
+            limb("thigh" .. side, 0.55)
+            limb("shin" .. side, 0.42)
+            ball("shoulder" .. side, 0.55)
+            ball("hand" .. side, 0.38, 0.45)
+            part("foot" .. side, V(0.4, 0.24, 0.75), nil, 0.5)
+        end
+        limb("neck", 0.34)
+        limb("chest", 1)
+        limb("waist", 0.8)
+        limb("shoulders", 0.6)
+        ball("hips", 0.95)
+        part("core", V(0.3, 0.3, 0.3), Enum.PartType.Ball, 0.05)
+        part("ring", V(0.06, 2.6, 2.6), Enum.PartType.Cylinder, 0.75)
+        part("ring2", V(0.08, 1.6, 1.6), Enum.PartType.Cylinder, 0.55)
+        part("scan", V(0.03, 2.4, 2.4), Enum.PartType.Cylinder, 0.88)
+        part("beam", V(1, 0.3, 0.3), Enum.PartType.Cylinder, 1)
+        highlight = make("Highlight", { Adornee = model, FillTransparency = 0.85,
             DepthMode = Enum.HighlightDepthMode.Occluded }, model)
-        follow.Text = "Fica aqui"
-        say("Modo holograma ligado! Chega perto e aperta F.", 5)
+        light = make("PointLight", { Range = 12, Brightness = 1.4 }, parts.core)
+        make("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 8,
+            Lifetime = NumberRange.new(0.8, 1.6), Speed = NumberRange.new(0.5, 1.5),
+            Size = NumberSequence.new(0.18, 0), LightEmission = 1 }, parts.ring)
+        say("Holograma ativado! Chega perto e aperta F.", 5)
     end
 
     -- ---------- voo e animacao ----------
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if not model or Library.Unloaded then return end
-        if not model.Parent then -- o jogo apagou: recria
+        if not model.Parent then
             destroy()
             build()
         end
-        local character = player.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local _, root = body()
         if not root then return end
         clock += dt
 
@@ -19680,58 +19863,103 @@ function Library._InstallHologram(ScreenGui, getColor)
         local speed = move.Magnitude / math.max(dt, 1 / 240)
 
         local look = if speed > 4 then move else root.Position - position
-        if Vector3.new(look.X, 0, look.Z).Magnitude > 0.01 then
+        if V(look.X, 0, look.Z).Magnitude > 0.01 then
             local target = math.atan2(-look.X, -look.Z)
             yaw += math.atan2(math.sin(target - yaw), math.cos(target - yaw)) * math.min(1, dt * 8)
         end
 
-        local dancing = clock < danceUntil
-        local lean = math.clamp(speed / 40, 0, 1) * 0.7 -- inclina quando voa rapido
-        local base = CFrame.new(position + Vector3.new(0, math.sin(clock * 2.2) * 0.35, 0))
-            * CFrame.Angles(0, yaw + (if dancing then clock * 7 else 0), 0)
-            * CFrame.Angles(-lean, 0, if dancing then math.sin(clock * 9) * 0.25 else 0)
+        local dancing, talking = clock < danceUntil, clock < sayUntil
+        local lean = math.clamp(speed / 40, 0, 1) * 0.7
+        local breath = math.sin(clock * 2) * 0.03
+        local base = CFrame.new(position + V(0, math.sin(clock * 2.2) * 0.3, 0))
+            * CFrame.Angles(0, yaw + (if clock < spinUntil then clock * 12 elseif dancing then clock * 5 else 0), 0)
+            * CFrame.Angles(-lean, 0, if dancing then math.sin(clock * 9) * 0.2 else 0)
+        local function at(x, y, z) return (base * CFrame.new(x, y, z)).Position end
 
-        local function arm(side, angleX, angleZ)
-            return base * CFrame.new(side * 1.2, 0.8, 0) * CFrame.Angles(angleX, 0, side * angleZ)
-                * CFrame.new(0, -0.8, 0)
+        place("waist", at(0, -0.75, 0), at(0, -0.1, 0))
+        place("chest", at(0, -0.1, 0), at(0, 0.6 + breath, 0))
+        place("shoulders", at(-0.55, 0.75 + breath, 0), at(0.55, 0.75 + breath, 0))
+        place("neck", at(0, 0.8, 0), at(0, 1.25, 0))
+        parts.hips.CFrame = base * CFrame.new(0, -0.85, 0)
+        parts.core.CFrame = base * CFrame.new(0, 0.3, -0.45)
+
+        -- cabeca olha para voce
+        local headAt = at(0, 1.7 + breath, 0)
+        local head = base * CFrame.new(0, 1.7 + breath, 0)
+        if speed < 4 and not dancing and clock > spinUntil then
+            head = CFrame.lookAt(headAt, root.Position + V(0, 1.5, 0))
         end
-        local rightX, rightZ, leftZ = -lean * 0.8, 0.15, 0.15
-        if clock < waveUntil then rightZ = 2.5 + math.sin(clock * 10) * 0.35 end
-        if dancing then rightZ, leftZ = 1.8 + math.sin(clock * 9), 1.8 - math.sin(clock * 9) end
+        local blink = if clock % 3.7 < 0.12 then 0.25 else 1
+        parts.head.CFrame = head
+        parts.hairTop.CFrame = head * CFrame.new(0, 0.17, 0.08)
+        parts.hairBack.CFrame = head * CFrame.new(0, -0.02, 0.22)
+        parts.nose.CFrame = head * CFrame.new(0, -0.05, -0.58)
+        for side, name in { "L", "R" } do
+            local x = if side == 1 then -0.21 else 0.21
+            parts["eye" .. name].CFrame = head * CFrame.new(x, 0.08, -0.54)
+            parts["eye" .. name].Transparency = if blink < 1 then 0.8 else 0
+            parts["brow" .. name].CFrame = head * CFrame.new(x, 0.25, -0.55)
+        end
+        parts.mouth.CFrame = head * CFrame.new(0, -0.26, -0.53)
+        parts.mouth.Size = V(0.32, if talking then 0.05 + math.abs(math.sin(clock * 14)) * 0.13 else 0.05, 0.06)
 
-        parts.torso.CFrame = base
-        parts.head.CFrame = base * CFrame.new(0, 1.7, 0)
-        parts.armL.CFrame = arm(-1, -lean * 0.8, leftZ)
-        parts.armR.CFrame = arm(1, rightX, rightZ)
-        parts.legL.CFrame = base * CFrame.new(-0.42, -1.85, 0.1) * CFrame.Angles(-0.15 - math.sin(clock * 2) * 0.08, 0, 0)
-        parts.legR.CFrame = base * CFrame.new(0.42, -1.85, 0.1) * CFrame.Angles(-0.3 + math.sin(clock * 2) * 0.08, 0, 0)
-        parts.eyeL.CFrame = base * CFrame.new(-0.24, 1.82, -0.7)
-        parts.eyeR.CFrame = base * CFrame.new(0.24, 1.82, -0.7)
-        parts.mouth.CFrame = base * CFrame.new(0, 1.42, -0.66)
-        local talking = clock < sayUntil
-        parts.mouth.Size = Vector3.new(0.45, if talking then 0.08 + math.abs(math.sin(clock * 14)) * 0.18 else 0.08, 0.1)
+        for index, name in { "L", "R" } do
+            local side = if index == 1 then -1 else 1
+            local swing = math.sin(clock * 1.8 + index) * 0.06
+            local raise, bend, forward = 0.16 + swing, 0.25, -lean * 0.7
+            if dancing then raise, bend = 1.6 + side * math.sin(clock * 9), 1 end
+            if name == "R" and clock < waveUntil then raise, bend = 1.9, 1 + math.sin(clock * 11) * 0.45 end
+            if name == "R" and zap and clock < zap then raise, bend, forward = 0.1, 0, 1.55 end
+
+            local shoulder = base * CFrame.new(side * 0.82, 0.75 + breath, 0) * CFrame.Angles(forward, 0, side * raise)
+            local elbow = shoulder * CFrame.new(0, -0.85, 0) * CFrame.Angles(0.15, 0, side * bend)
+            local hand = (elbow * CFrame.new(0, -0.8, 0)).Position
+            parts["shoulder" .. name].CFrame = CFrame.new(shoulder.Position)
+            place("upperArm" .. name, shoulder.Position, elbow.Position)
+            place("foreArm" .. name, elbow.Position, hand)
+            parts["hand" .. name].CFrame = CFrame.new(hand)
+
+            local hip = base * CFrame.new(side * 0.3, -0.9, 0) * CFrame.Angles(0.1 * side + swing - lean * 0.4, 0, side * 0.05)
+            local knee = hip * CFrame.new(0, -1.05, 0) * CFrame.Angles(-0.2 - index * 0.1, 0, 0)
+            local ankle = (knee * CFrame.new(0, -1, 0)).Position
+            place("thigh" .. name, hip.Position, knee.Position)
+            place("shin" .. name, knee.Position, ankle)
+            parts["foot" .. name].CFrame = knee * CFrame.new(0, -1.07, -0.18)
+        end
+
         local flat = CFrame.Angles(0, 0, math.pi / 2)
-        parts.ring.CFrame = base * CFrame.new(0, -3.3, 0) * flat
-        parts.scan.CFrame = base * CFrame.new(0, -0.6 + math.sin(clock * 1.7) * 2.6, 0) * flat
+        parts.ring.CFrame = CFrame.new(at(0, -3.45, 0)) * flat
+        parts.ring2.CFrame = CFrame.new(at(0, -3.25, 0)) * flat
+        parts.scan.CFrame = CFrame.new(at(0, -0.7 + math.sin(clock * 1.7) * 2.6, 0)) * flat
 
-        -- cor e falha de holograma
-        local color = getColor():Lerp(rgb(80, 220, 255), 0.55)
-        local flicker = if rng:NextNumber() < 0.02 then 0.25 else 0
+        local color = override or getColor():Lerp(rgb(80, 220, 255), 0.55)
+        local hidden = clock < hideUntil
+        local flicker = if hidden then 1 elseif rng:NextNumber() < 0.015 then 0.3 else 0
         for name, object in parts do
-            if name ~= "eyeL" and name ~= "eyeR" and name ~= "mouth" then
+            if not string.find(name, "eye") and not string.find(name, "brow") and name ~= "mouth" then
                 object.Color = color
-                object.LocalTransparencyModifier = flicker
             end
+            object.LocalTransparencyModifier = flicker
         end
-        highlight.OutlineColor = color:Lerp(WHITE, 0.4)
+        highlight.Enabled, light.Color = not hidden, color
+        highlight.FillColor, highlight.OutlineColor = color, color:Lerp(WHITE, 0.5)
 
-        -- balao e aviso acompanham a cabeca na tela
+        -- raio do "me mata": vai da mao ate voce
+        if zap and clock < zap + 0.4 then
+            local hand = parts.handR.Position
+            parts.beam.Transparency = if clock > zap - 0.4 then 0.1 else 1
+            parts.beam.Size = V((root.Position - hand).Magnitude, 0.2 + rng:NextNumber() * 0.25, 0.25)
+            parts.beam.CFrame = CFrame.lookAt((hand + root.Position) / 2, root.Position) * CFrame.Angles(0, math.pi / 2, 0)
+        else
+            parts.beam.Transparency = 1
+        end
+
         local camera = workspace.CurrentCamera
-        local point, visible = camera:WorldToScreenPoint(parts.head.Position + Vector3.new(0, 1.4, 0))
-        bubble.Visible = visible and talking
+        local point, visible = camera:WorldToScreenPoint(headAt + V(0, 1.1, 0))
+        bubble.Visible = visible and talking and not hidden
         bubble.Position = UDim2.fromOffset(point.X, point.Y)
-        prompt.Visible = visible and not chat.Visible and (root.Position - position).Magnitude < 14
-        prompt.Position = UDim2.fromOffset(point.X, point.Y + 26 + (if talking then 8 else 0))
+        prompt.Visible = visible and not chat.Visible and not hidden and (root.Position - position).Magnitude < 14
+        prompt.Position = UDim2.fromOffset(point.X, point.Y + 26)
     end))
 
     Library:OnUnload(destroy)
@@ -20025,12 +20253,13 @@ function Library._InstallWardrobe()
         TextColor3 = WHITE, TextSize = 15, Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 881,
     }, panel)
+    Library._Style(panel, 0.35, true)
     Library:MakeDraggable(panel, header, true)
 
     local function button(parent, label, z)
         local object = make("TextButton", {
             Text = label, TextColor3 = WHITE, TextSize = 12, Font = Enum.Font.GothamBold,
-            BackgroundColor3 = rgb(40, 44, 64), BorderSizePixel = 0, ZIndex = z or 883,
+            BackgroundColor3 = rgb(40, 44, 64), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = z or 883,
         }, parent)
         round(object, UDim.new(0, 7))
         return object
