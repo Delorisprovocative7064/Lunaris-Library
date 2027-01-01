@@ -1,4 +1,4 @@
-print("[Basalt] VERSAO SEM FELIZ 2027")
+
 local cloneref = (cloneref or clonereference or function(instance: any)
     return instance
 end)
