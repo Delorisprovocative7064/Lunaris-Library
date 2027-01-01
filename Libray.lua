@@ -21890,8 +21890,8 @@ end
 -- SOM DE CLIQUE em todos os botoes do hub
 do
     local sound = Instance.new("Sound")
-    sound.SoundId = "rbxasset://sounds/clickfast.wav"
-    sound.Volume, sound.PlaybackSpeed = 0.5, 1.1
+    sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+    sound.Volume, sound.PlaybackSpeed = 0.15, 0.65
     local audio = game:GetService("SoundService")
 
     function Library.PlayClick()
