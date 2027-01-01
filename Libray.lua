@@ -2263,6 +2263,10 @@ local function RestoreMouseIcon()
     end)
 
     UserInputService.MouseIconEnabled = Library.OriginalMouseIconEnabled
+    if Library.WasMouseLocked then
+        Library.WasMouseLocked = false
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+    end
     if Cursor then Cursor.Visible = false end
 end
 
@@ -16640,6 +16644,12 @@ Container = New("Frame", {
             pcall(function() RunService:UnbindFromRenderStep(ShowCursorBinding) end)
             RunService:BindToRenderStep(ShowCursorBinding, Enum.RenderPriority.Last.Value, function()
                 UserInputService.MouseIconEnabled = not Library.ShowCustomCursor
+
+                if WindowInfo.UnlockMouseWhileOpen and Library.Toggled
+                    and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+                    Library.WasMouseLocked = true
+                    UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+                end
 
                 Cursor.Position = UDim2.fromOffset(Mouse.X, Mouse.Y)
                 Cursor.Visible = Library.ShowCustomCursor
