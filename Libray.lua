@@ -19053,14 +19053,14 @@ function Library._InstallExtras(api)
             hat.Visible = hatText ~= ""
         end
 
-        local party = Library.Fogos or (now.month == 12 and now.day == 31) or (now.month == 1 and now.day == 1)
+        local party = Library.Fogos
         if party then
             nextFirework -= dt
             if nextFirework <= 0 then
                 nextFirework = rng:NextNumber(12, 25)
                 firework(Vector2.new(rng:NextNumber(100, screen.X - 100), rng:NextNumber(80, screen.Y * 0.4)))
             end
-            if now.month == 1 and not greetedYear then
+            if false then
                 greetedYear = true
                 say("FELIZ ANO NOVO!! 🎆", 6)
                 for i = 1, 6 do
@@ -20199,21 +20199,12 @@ function Library._InstallFireworks(ScreenGui)
     local year = if now.month == 12 then now.year + 1 else now.year
     local midnight = DateTime.fromLocalTime(year, 1, 1, 0, 0, 0).UnixTimestamp
     local celebrated, hideCounter = true, false
-    local function celebrate()
-        celebrated, counter.Visible = true, false
-        announce("FELIZ " .. year .. "! 🎆", 15)
-        Library:Fireworks(120)
-        if Library.BotCelebrate then Library.BotCelebrate("FELIZ ANO NOVO!! 🎆🥳") end
-    end
     Library:GiveSignal(counter.Activated:Connect(function() hideCounter = true end))
 
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if Library.Unloaded then return end
         clock += dt
         local left = midnight - os.time()
-        if not celebrated and left <= 0 then
-            if left > -86400 then celebrate() else celebrated = true end
-        end
         counter.Visible = not celebrated and not hideCounter and left <= 86400
         if counter.Visible and (left <= 10 or left ~= Library.LastSecond) then
             Library.LastSecond = left
