@@ -20198,7 +20198,7 @@ function Library._InstallFireworks(ScreenGui)
     local now = os.date("*t")
     local year = if now.month == 12 then now.year + 1 else now.year
     local midnight = DateTime.fromLocalTime(year, 1, 1, 0, 0, 0).UnixTimestamp
-    local celebrated, hideCounter = false, false
+    local celebrated, hideCounter = true, false
     local function celebrate()
         celebrated, counter.Visible = true, false
         announce("FELIZ " .. year .. "! 🎆", 15)
