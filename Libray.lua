@@ -21304,8 +21304,16 @@ function Library._InstallProfilePanel(Window)
     -- pecas oficiais: o proprio Roblox monta um boneco com os IDs do catalogo
     local LIST = { { "headless", "Headless" }, { "korblox", "Perna Korblox" }, { "coroa", "Coroa 8 bits" },
         { "chifres", "Chifres de fogo" }, { "gelo", "Chifres de gelo" }, { "veneno", "Chifres de veneno" },
-        { "semcabeca", "Tirar acessorios da cabeca" } }
-    local ASSETS = { coroa = 10159600649, chifres = 215718515, gelo = 74891470, veneno = 1744060292 }
+        { "semcabeca", "Tirar acessorios da cabeca" },
+        { "stcp", "Sparkle Time Pumpkin" }, { "ghostly", "Ghostly Pumpkin" }, { "spooky", "Spooky Pumpkin" },
+        { "dusekkar", "The Dusekkar" }, { "doomsekkar", "Doomsekkar" }, { "shedletsekkar", "Shedletsekkar" } }
+    -- aboboras ocupam a cabeca inteira: so uma por vez
+    local PUMPKIN = { stcp = true, ghostly = true, spooky = true, dusekkar = true, doomsekkar = true,
+        shedletsekkar = true }
+    local OTHERS = { korblox = true } -- o resto vai na aba Head
+    local ASSETS = { coroa = 10159600649, chifres = 215718515, gelo = 74891470, veneno = 1744060292,
+        stcp = 311450131, ghostly = 84271337813105, spooky = 14847637885, dusekkar = 1474657,
+        doomsekkar = 132809431, shedletsekkar = 93762663362787 }
     local KORBLOX_LEG = 139607718 -- Korblox Deathspeaker, perna direita
     local SCALES = { "HeightScale", "WidthScale", "DepthScale", "HeadScale", "ProportionScale", "BodyTypeScale" }
     local weak = { __mode = "k" }
@@ -21596,22 +21604,43 @@ function Library._InstallProfilePanel(Window)
     info(34, "Nome: " .. player.DisplayName)
     info(50, "Usuario: @" .. player.Name)
     info(66, "Executor: " .. tostring(executor))
-    info(90, "Cosmeticos (quem usa o hub ve)")
+    -- ---------- abas Head e Others ----------
+    local pages, tabs, rows = {}, {}, {}
+    local function openPage(name)
+        for key, page in pairs(pages) do
+            page.Visible = key == name
+            tabs[key].Text = key == name and ("[ " .. key .. " ]") or key
+        end
+    end
+    for index, name in ipairs({ "Head", "Others" }) do
+        pages[name] = make("ScrollingFrame", { Position = UDim2.fromOffset(220, 118), Size = UDim2.fromOffset(200, 202),
+            BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 951,
+            CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
+        make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, pages[name])
+        tabs[name] = button(panel, name, 220 + (index - 1) * 102, 88, 98, 24, 951, function()
+            openPage(name)
+        end)
+    end
 
-    local y = 110
-    for _, item in ipairs(LIST) do
+    for index, item in ipairs(LIST) do
         local id, name = item[1], item[2]
         local function caption() return (worn[id] and "[ON]  " or "[OFF]  ") .. name end
-        button(panel, caption(), 220, y, 200, 25, 951, function(self)
-            worn[id] = (not worn[id]) or nil
-            self.Text = caption()
+        local row = button(pages[OTHERS[id] and "Others" or "Head"], caption(), 0, 0, 192, 25, 951, function()
+            local on = not worn[id]
+            if on and PUMPKIN[id] then
+                for key in pairs(PUMPKIN) do worn[key] = nil end
+            end
+            worn[id] = on or nil
+            for _, entry in ipairs(rows) do entry[1].Text = entry[2]() end
             local saved = {}
             for key in pairs(worn) do table.insert(saved, key) end
             pcall(function() writefile("LunarisCosmeticos.json", HttpService:JSONEncode(saved)) end)
             refresh()
         end)
-        y = y + 29
+        row.LayoutOrder = index
+        table.insert(rows, { row, caption })
     end
+    openPage("Head")
     button(panel, "X", 402, 4, 22, 22, 952, function() show(panel, false) end)
 
     -- ---------- configuracoes ----------
@@ -21761,7 +21790,7 @@ function Library._InstallProfilePanel(Window)
     end))
     -- ---------- quem usa o hub ve os itens um do outro ----------
     -- cada um toca uma animacao invisivel; a velocidade dela diz quais itens estao ligados
-    local BASE, STEP = 0.0211, 0.0002
+    local BASE, STEP = 0.0211, 0.00001
     local SIGNAL = {
         [Enum.HumanoidRigType.R15] = "rbxassetid://507767968",
         [Enum.HumanoidRigType.R6] = "rbxassetid://180436148",
@@ -21806,7 +21835,7 @@ function Library._InstallProfilePanel(Window)
         for _, playing in ipairs(animator:GetPlayingAnimationTracks()) do
             local mask = math.floor((playing.Speed - BASE) / STEP + 0.5)
             if playing.Animation and playing.Animation.AnimationId == SIGNAL[humanoid.RigType]
-                and mask >= 1 and mask < 2 ^ #LIST and math.abs(playing.Speed - BASE - mask * STEP) < 0.00005 then
+                and mask >= 1 and mask < 2 ^ #LIST and math.abs(playing.Speed - BASE - mask * STEP) < 0.000002 then
                 return mask, model
             end
         end
