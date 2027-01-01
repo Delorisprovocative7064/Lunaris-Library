@@ -2240,6 +2240,9 @@ end
 Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
     if Library.Unloaded or Library.Animations.Enabled == false or Library.LowMode then return end
     Library.FX.clock += dt
+    Library.FX.wait = (Library.FX.wait or 0) + dt
+    if Library.FX.wait < 1 / 31 then return end
+    dt, Library.FX.wait = Library.FX.wait, 0
     for object, item in Library.FX.items do
         if not object.Parent then
             Library.FX.items[object] = nil
@@ -20411,7 +20414,8 @@ function Library._InstallFireworks(ScreenGui)
             if left > -86400 then celebrate() else celebrated = true end
         end
         counter.Visible = not celebrated and not hideCounter and left <= 86400
-        if counter.Visible then
+        if counter.Visible and (left <= 10 or left ~= Library.LastSecond) then
+            Library.LastSecond = left
             counter.Text = string.format("🎆 %d em %02d:%02d:%02d", year, left // 3600, left // 60 % 60, left % 60)
             if left <= 10 then -- contagem gigante
                 counter.Visible = false
@@ -20931,7 +20935,8 @@ function Library._InstallWardrobe()
         local color = find(COLORS, style.cor)[2]
         if style.cor == "Arco-iris" then color = Color3.fromHSV((os.clock() * 0.12) % 1, 0.75, 0.75) end
         if angry and angry.Visible then color = rgb(190, 40, 45) end
-        if style.cor ~= "Azul" or painted then
+        if (style.cor ~= "Azul" or painted) and (color ~= Library.LastTint or not painted) then
+            Library.LastTint = color
             gradient.Color = ColorSequence.new(color, color:Lerp(Color3.new(0, 0, 0), 0.6))
             stroke.Color = color:Lerp(Color3.new(1, 1, 1), 0.45)
             painted = style.cor ~= "Azul"
@@ -21852,7 +21857,9 @@ function Library._InstallProfilePanel(Window)
 
     -- alguns jogos voltam a transparencia: reforca a cada quadro
     Library:GiveSignal(RunService.RenderStepped:Connect(function()
-        for object in pairs(hidden) do object.Transparency = 1 end
+        for object in pairs(hidden) do
+            if object.Transparency ~= 1 then object.Transparency = 1 end
+        end
     end))
     Library:OnUnload(function()
         if player.Character then restore(player.Character) end
