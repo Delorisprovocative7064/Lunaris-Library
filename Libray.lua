@@ -1844,10 +1844,9 @@ local function New(ClassName: string, Properties: { [string]: any }): any
         FillInstance(Templates[ClassName], Instance)
     end
 
-    if Properties["Parent"] and not Properties["ZIndex"] then
-        pcall(function()
-            Instance.ZIndex = Properties.Parent.ZIndex
-        end)
+    local parent = Properties["Parent"]
+    if not Properties["ZIndex"] and typeof(parent) == "Instance" and parent:IsA("GuiObject") and Instance:IsA("GuiObject") then
+        Instance.ZIndex = parent.ZIndex
     end
 
     FillInstance(Properties, Instance)
@@ -2028,13 +2027,23 @@ local ScreenGui = New("ScreenGui", {
 ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
 
+Library.PendingRemoval = {}
 ScreenGui.DescendantRemoving:Connect(function(Instance)
-    task.defer(function()
-        if Instance.Parent and Instance:IsDescendantOf(ScreenGui) then
-            return
-        end
+    local pending = Library.PendingRemoval
+    local first = next(pending) == nil
+    pending[Instance] = true
+    if not first then
+        return
+    end
 
-        Library:RemoveFromRegistry(Instance)
+    task.defer(function()
+        local batch = Library.PendingRemoval
+        Library.PendingRemoval = {}
+        for item in batch do
+            if not (item.Parent and item:IsDescendantOf(ScreenGui)) then
+                Library:RemoveFromRegistry(item)
+            end
+        end
     end)
 end)
 
@@ -2067,7 +2076,20 @@ local Overlay = New("Frame", {
 Library.Floats = Floats
 Library.Overlay = Overlay
 
-Library.FX = { items = {}, clock = 0 }
+Library.FX = { items = {}, seen = {}, clock = 0 }
+
+function Library.FX.shown(object)
+    local node = object.Parent
+    while node do
+        if node:IsA("GuiObject") then
+            if not node.Visible then return false end
+        elseif node:IsA("LayerCollector") then
+            return node.Enabled
+        end
+        node = node.Parent
+    end
+    return false
+end
 
 function Library.FX.add(object, update, always)
     Library.FX.items[object] = { update = update, always = always }
@@ -2181,11 +2203,21 @@ Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
     Library.FX.wait = (Library.FX.wait or 0) + dt
     if Library.FX.wait < 1 / 31 then return end
     dt, Library.FX.wait = Library.FX.wait, 0
+    local seen = Library.FX.seen
+    table.clear(seen)
     for object, item in Library.FX.items do
-        if not object.Parent then
+        local parent = object.Parent
+        if not parent then
             Library.FX.items[object] = nil
         elseif item.always or Library.Toggled then
-            item.update(Library.FX.clock, dt)
+            local shown = seen[parent]
+            if shown == nil then
+                shown = Library.FX.shown(object)
+                seen[parent] = shown
+            end
+            if shown then
+                item.update(Library.FX.clock, dt)
+            end
         end
     end
 end))
@@ -18217,6 +18249,17 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
+    Library.MoodTargets = {
+        idle      = { 0.5, 0, 1, 0, 1, Color3.fromRGB(32, 55, 128) },
+        curious   = { 0.35, 0.25, 1.2, -8, 0, Color3.fromRGB(45, 75, 165) },
+        happy     = { 1, 0.35, 1, 0, 1, Color3.fromRGB(55, 90, 200) },
+        love      = { 1, 0, 1, 0, 1, Color3.fromRGB(150, 60, 130) },
+        sad       = { -0.7, 0, 0.75, -20, 0, Color3.fromRGB(30, 45, 90) },
+        surprised = { 0, 1, 1.35, 0, 1, Color3.fromRGB(70, 80, 190) },
+        dizzy     = { -0.2, 0.45, 1, 0, 1, Color3.fromRGB(65, 110, 100) },
+        angry     = { -1, 0, 0.7, 25, 0, Color3.fromRGB(190, 40, 45) },
+        sleep     = { 0.2, 0.2, 0.08, 0, 1, Color3.fromRGB(22, 34, 78) },
+    }
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if Library.Unloaded or not Button.Parent then return end
         dt = math.min(dt, 1 / 30)
@@ -18396,18 +18439,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             end
         end
 
-        local targets = {
-            idle      = { 0.5, 0, 1, 0, 1, Color3.fromRGB(32, 55, 128) },
-            curious   = { 0.35, 0.25, 1.2, -8, 0, Color3.fromRGB(45, 75, 165) },
-            happy     = { 1, 0.35, 1, 0, 1, Color3.fromRGB(55, 90, 200) },
-            love      = { 1, 0, 1, 0, 1, Color3.fromRGB(150, 60, 130) },
-            sad       = { -0.7, 0, 0.75, -20, 0, Color3.fromRGB(30, 45, 90) },
-            surprised = { 0, 1, 1.35, 0, 1, Color3.fromRGB(70, 80, 190) },
-            dizzy     = { -0.2, 0.45, 1, 0, 1, Color3.fromRGB(65, 110, 100) },
-            angry     = { -1, 0, 0.7, 25, 0, Color3.fromRGB(190, 40, 45) },
-            sleep     = { 0.2, 0.2, 0.08, 0, 1, Color3.fromRGB(22, 34, 78) },
-        }
-        local target = targets[mood]
+        local target = Library.MoodTargets[mood]
         local blend = math.min(1, dt * 11)
         face.curve = lerp(face.curve, target[1], blend)
         face.open = lerp(face.open, target[2], blend)
@@ -18439,7 +18471,12 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             eyes[side].Visible = mood ~= "happy" and mood ~= "love" and mood ~= "dizzy"
             eyes[side].Position = UDim2.fromOffset(x + look.X, 24 + look.Y)
             eyes[side].Size = UDim2.fromOffset(8, math.max(2, 11 * face.eye * blink))
-            eyes[side]:FindFirstChildWhichIsA("Frame").Visible = face.eye * blink > 0.5
+            local glint = face[side]
+            if not glint then
+                glint = eyes[side]:FindFirstChildWhichIsA("Frame")
+                face[side] = glint
+            end
+            glint.Visible = face.eye * blink > 0.5
             for _, dot in happy[side] do dot.Visible = mood == "happy" end
             crosses[side].Visible = mood == "dizzy"
             crosses[side].Rotation = clock * 360
