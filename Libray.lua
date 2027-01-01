@@ -29,7 +29,6 @@ local Toggles = {}
 local Options = {}
 local Tooltips = {}
 
--- The example passes the fork's raw root. ModuleScripts use packaged Roblox IDs.
 local root = ...
 local BaseURL = if type(root) == "string" then root else ""
 local CustomImageManager = {}
@@ -217,11 +216,9 @@ FloatingIcon = nil,
 FloatingHint = nil,
 Blur = nil,
 
-    --// Device \\--
     DevicePlatform = nil,
     IsMobile = false,
 
-    --// Obsidian Windows \\--
     ScreenGui = nil,
     Floats = nil,
     Overlay = nil,
@@ -229,47 +226,37 @@ Blur = nil,
     Window = nil,
     WindowContainer = nil,
 
-    --// Search \\--
     SearchText = "",
     Searching = false,
     GlobalSearch = false,
     LastSearchTab = nil,
 
-    --// Tabs \\--
     ActiveTab = nil,
     PreviousTab = nil,
     Tabs = {},
     TabButtons = {},
 
-    --// Dependency Boxes \\--
     DependencyBoxes = {},
 
-    --// Keybinds Frame \\--
     KeybindFrame = nil,
     KeybindContainer = nil,
     KeybindToggles = {},
     KeybindMenu = nil,
 
-    --// Notifications \\--
     Notifications = {},
     NotifySide = "Right",
     NotifyTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
-    --// Dialogues \\--
     Dialogues = {},
     ActiveDialog = nil,
 
-    --// Loading Window \\--
     ActiveLoading = nil,
 
-    --// Context Menu \\--
     ContextMenus = {},
 
-    --// Corners \\--
     Corners = {},
     SpecificCorners = {},
 
-    --// Animations \\--
     TweenInfo = TweenInfo.new(Style.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     TabTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -294,17 +281,14 @@ Blur = nil,
         ColorPicker = true,
     },
 
-    --// States \\--
     Toggled = false,
     Unloaded = false,
 
-    --// Elements \\--
     Labels = Labels,
     Buttons = Buttons,
     Toggles = Toggles,
     Options = Options,
 
-    --// Options \\--
     ToggleKeybind = Enum.KeyCode.RightControl,
     ShowToggleFrameInKeybinds = true,
 
@@ -315,12 +299,10 @@ Blur = nil,
     CantDragForced = false,
     DraggableElements = {},
 
-    --// Pop Out \\--
     PopOutSnapDistance = 80,
     PopOutDragThreshold = 8,
     PopOutHoldTime = 0.15,
 
-    --// Signals \\--
     Signals = {},
     UnloadSignals = {},
 
@@ -329,20 +311,16 @@ Blur = nil,
     DPIScale = 1,
     CornerRadius = Style.Radius,
 
-    --// Scheme \\--
     IsLightTheme = false,
     Scheme = table.clone(Style.Palette),
 
-    --// Registry \\--
     Registry = {},
     Scales = {},
     ScalesOffset = {},
 
-    --// Mouse \\--
     OriginalMouseIconEnabled = UserInputService.MouseIconEnabled,
     ShowCursorBinding = string.sub(tostring({}), 10),
 
-    --// Floating / Extras \\--
     FloatingButton = nil,
     FloatingIcon = nil,
     FloatingHint = nil,
@@ -350,11 +328,9 @@ Blur = nil,
     ViewTab = nil,
     KeybindTab = nil,
 
-    --// Image Manager \\--
     ImageManager = CustomImageManager,
 
-    --// Misc \\--
-    Notify = nil, Toggle = nil -- we love luau lsp
+    Notify = nil, Toggle = nil
 }
 
 if RunService:IsStudio() then
@@ -375,7 +351,6 @@ else
 end
 
 local Templates = {
-    --// UI \\--
     Frame = {
         BorderSizePixel = 0,
     },
@@ -417,7 +392,6 @@ local Templates = {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     },
 
-    --// Library \\--
         Window = {
         Title = "Basalt",
         CornerMarks = true,
@@ -436,7 +410,6 @@ local Templates = {
         Resizable = true,
         AlwaysOnTop = false,
 
-        --// Window Snapping \\--
         Snapping = false,
         SnapDistance = 28,
         SnapMargin = 8,
@@ -463,21 +436,17 @@ local Templates = {
         SidebarCompacted = false,
         MinContainerWidth = 256,
 
-        --// Snapping \\--
         MinSidebarWidth = 128,
         SidebarCompactWidth = 34,
         SidebarCollapseThreshold = 0.5,
 
-        --// Dragging \\--
         CompactWidthActivation = 34,
 
-        --// Background \\--
         BackgroundImage = "",
 
-        Glass = true,                 -- ✅ aqui dentro
-        ShowFloatingButton = true,    -- ✅ aqui dentro
+        Glass = true,
+        ShowFloatingButton = true,
 
-        --// Animations \\--
         Animations = {
             Enabled = true,
             ToggleWindow = true,
@@ -651,7 +620,6 @@ local Templates = {
         Visible = true,
     },
 
-    --// Addons \\-
     KeyPicker = {
         Text = "KeyPicker",
 
@@ -695,7 +663,6 @@ local SideIndex = {
     right = 2,
 }
 
---// Scheme Functions \\--
 local SchemeReplaceAlias = {
     RedColor = "Red",
     WhiteColor = "White",
@@ -735,7 +702,6 @@ local function GetTextStrokeColor(): Color3
     return (Color.R * 0.299 + Color.G * 0.587 + Color.B * 0.114) > 0.5 and Library.Scheme.DarkColor or Library.Scheme.WhiteColor
 end
 
---// Basic Functions \\--
 local function WaitForEvent(Event, Timeout, Condition)
     local Bindable = Instance.new("BindableEvent")
     local Connection = Event:Once(function(...)
@@ -826,7 +792,6 @@ local function StopTween(Tween: TweenBase, Destroy: boolean?)
     end
 end
 
--- Track ownership by instance and property. Independent effects can run together.
 local Motion = { views = {}, timers = {} }
 local owners = setmetatable({}, { __mode = "k" })
 local instant = TweenInfo.new(0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -862,7 +827,6 @@ function Motion.create(target, info, goal)
     return tween
 end
 
--- Countdown indicators represent elapsed time, independent of transition duration.
 function Motion.timer(bar, duration, reverse)
     if not Motion.enabled() or duration <= 0 then
         return
@@ -913,7 +877,6 @@ local function ToUDim(Offset: number, ParentLength: number)
     return UDim.new((Offset - Whole) / ParentLength, Whole)
 end
 
---// Fuzzy Search \\--
 local function LowerText(Text: string): string
     return (Text:lower():gsub("[\195\206\208][\128-\191]", function(Char)
         local Code = utf8.codepoint(Char)
@@ -935,7 +898,6 @@ local function FuzzyScore(Text: string, Search: string): (boolean, number)
         return false, 0
     end
 
-    --// Fast path: literal substring match (also the best possible score) \\--
     local ExactIdx = Text:find(Search, 1, true)
     if ExactIdx then
         local PrevChar = ExactIdx > 1 and Text:sub(ExactIdx - 1, ExactIdx - 1) or ""
@@ -944,7 +906,6 @@ local function FuzzyScore(Text: string, Search: string): (boolean, number)
         return true, 1e5 - ExactIdx + (AtBoundary and 500 or 0) + (Search:len() * 5)
     end
 
-    --// Fallback: fuzzy, in-order, non-consecutive character matching \\--
     local TextChars, SearchChars = {}, {}
     for Char in Text:gmatch(utf8.charpattern) do table.insert(TextChars, Char) end
     for Char in Search:gmatch(utf8.charpattern) do table.insert(SearchChars, Char) end
@@ -977,10 +938,10 @@ local function FuzzyScore(Text: string, Search: string): (boolean, number)
     end
 
     if SearchIdx <= SearchLen then
-        return false, 0 --// Not every Search character was found, in order
+        return false, 0
     end
 
-    Score -= (LastMatchIdx - SearchLen) * 0.05 --// Slightly favour tighter matches
+    Score -= (LastMatchIdx - SearchLen) * 0.05
     return true, Score
 end
 
@@ -1032,7 +993,6 @@ local function MatchesSearch(ElementInfo, Search: string, ForceMatch: boolean?):
         return true
     end
 
-    --// Optional: search inside Dropdown value lists, so e.g. searching a specific option name reveals the Dropdown that contains it \\--
     if typeof(ElementInfo.Values) == "table" then
         local Checked = 0
         for Key, Value in ElementInfo.Values do
@@ -1083,7 +1043,6 @@ local function GetTeams()
     return TeamList
 end
 
---// Deferred Layout \\--
 local QueuedResizes = {}
 local ResizeFlushQueued = false
 local SearchUpdateQueued = false
@@ -1215,10 +1174,8 @@ local function CheckDepbox(Box, Search, ForceVisible: boolean?)
             ElementInfo.Holder.Visible = false
             continue
         elseif ElementInfo.SubButton then
-            --// Check if any of the Buttons Name matches with Search
             local Visible = false
 
-            --// Check if Search matches Element's Name and if Element is Visible
             if MatchesSearch(ElementInfo, Search, ForceVisible) and ElementInfo.Visible then
                 Visible = true
                 BestScore = math.max(BestScore, FuzzyMatchScore(ElementInfo.Text, Search))
@@ -1239,7 +1196,6 @@ local function CheckDepbox(Box, Search, ForceVisible: boolean?)
             continue
         end
 
-        --// Check if Search matches Element's Name and if Element is Visible
         if ElementInfo.Text and MatchesSearch(ElementInfo, Search, ForceVisible) and ElementInfo.Visible then
             ElementInfo.Holder.Visible = true
             VisibleElements += 1
@@ -1284,7 +1240,6 @@ local function RestoreDepbox(Box)
     end
 end
 
---// Pop Out
 function SyncPopOutVisibility(Box: any)
     if not Box.PopOutFloat then
         return
@@ -1385,7 +1340,6 @@ local function GetPopOutBodyMaxHeight(Box: any, Reserved: number): number
     return ScreenMax
 end
 
---// Search
 local function ApplySearchToTab(Tab, Search)
     if not Tab then
         return false, 0
@@ -1394,7 +1348,6 @@ local function ApplySearchToTab(Tab, Search)
     local HasVisible = false
     local BestScore = 0
 
-    --// If the Tab itself matches Search (by name/description), don't filter out its contents -- pull everything in the Tab along with it \\--
     local TabMatches = TryFuzzyMatch(Tab.Name, Search) or TryFuzzyMatch(Tab.Description, Search)
     BestScore = math.max(BestScore, FuzzyMatchScore(Tab.Name, Search), FuzzyMatchScore(Tab.Description, Search))
 
@@ -1403,7 +1356,6 @@ local function ApplySearchToTab(Tab, Search)
             continue
         end
 
-        --// Optional: matching the Groupbox's own name/description reveals every element inside it, without needing each one to match too
         local GroupboxMatches = TabMatches or (TryFuzzyMatch(Groupbox.Name, Search) or TryFuzzyMatch(Groupbox.Description, Search))
         BestScore = math.max(BestScore, FuzzyMatchScore(Groupbox.Name, Search), FuzzyMatchScore(Groupbox.Description, Search))
 
@@ -1413,7 +1365,6 @@ local function ApplySearchToTab(Tab, Search)
                 ElementInfo.Holder.Visible = false
                 continue
             elseif ElementInfo.SubButton then
-                --// Check if any of the Buttons Name matches with Search
                 local Visible = false
                 if MatchesSearch(ElementInfo, Search, GroupboxMatches) and ElementInfo.Visible then
                     Visible = true
@@ -1437,7 +1388,6 @@ local function ApplySearchToTab(Tab, Search)
                 continue
             end
 
-            --// Check if Search matches Element's Name and if Element is Visible
             if ElementInfo.Text and MatchesSearch(ElementInfo, Search, GroupboxMatches) and ElementInfo.Visible then
                 ElementInfo.Holder.Visible = true
                 VisibleElements += 1
@@ -1459,7 +1409,6 @@ local function ApplySearchToTab(Tab, Search)
             end
         end
 
-        --// Update Groupbox Size and Visibility if found any element
         if VisibleElements > 0 then
             QueueResize(Groupbox)
             HasVisible = true
@@ -1476,7 +1425,6 @@ local function ApplySearchToTab(Tab, Search)
         for _, SubTab in Tabbox.Tabs do
             VisibleElements[SubTab] = 0
 
-            --// Optional: matching a Tabbox sub-tab's own name reveals every element inside it, without needing each one to match too
             local SubTabMatches = TabMatches or TryFuzzyMatch(SubTab.Name, Search)
             local SubScore = FuzzyMatchScore(SubTab.Name, Search)
             BestScore = math.max(BestScore, SubScore)
@@ -1486,7 +1434,6 @@ local function ApplySearchToTab(Tab, Search)
                     ElementInfo.Holder.Visible = false
                     continue
                 elseif ElementInfo.SubButton then
-                    --// Check if any of the Buttons Name matches with Search
                     local Visible = false
                     if MatchesSearch(ElementInfo, Search, SubTabMatches) and ElementInfo.Visible then
                         Visible = true
@@ -1514,7 +1461,6 @@ local function ApplySearchToTab(Tab, Search)
                     continue
                 end
 
-                --// Check if Search matches Element's Name and if Element is Visible
                 if ElementInfo.Text and MatchesSearch(ElementInfo, Search, SubTabMatches) and ElementInfo.Visible then
                     ElementInfo.Holder.Visible = true
                     VisibleElements[SubTab] += 1
@@ -1567,7 +1513,6 @@ local function ApplySearchToTab(Tab, Search)
             BestSubTab:Show()
         end
 
-        --// Update Tabbox Visibility if any visible
         Tabbox.BoxHolder.Visible = VisibleTabs > 0
         SyncPopOutVisibility(Tabbox)
     end
@@ -1861,7 +1806,6 @@ function Library:Validate(Table: { [string]: any }, Template: { [string]: any })
     return Table
 end
 
---// Creator Functions \\--
 local function FillInstance(Table: { [string]: any }, Instance: GuiObject)
     local ThemeProperties = Library.Registry[Instance] or {}
 
@@ -1910,7 +1854,6 @@ local function New(ClassName: string, Properties: { [string]: any }): any
     return Instance
 end
 
---// Icon Instances \\--
 local IconTextProperties = { ImageColor3 = "TextColor3", ImageTransparency = "TextTransparency" }
 local IconSharedProperties = { "Name", "AnchorPoint", "Position", "Size", "SizeConstraint", "LayoutOrder", "ZIndex", "Visible", "Rotation", "ImageColor3", "ImageTransparency" }
 
@@ -2022,7 +1965,6 @@ function Library:ApplyIcon(Target: GuiObject, Icon: Icon?): GuiObject
     return Target
 end
 
---// DEPRECATED
 function Library:ApplyLucideIcon(ImageGui: ImageLabel | ImageButton, Icon: Icon, Rotation: number?)
     warn("Obsidian:ApplyLucideIcon is deprecated, please use Obsidian:CreateIcon or Obsidian:ApplyIcon instead.")
 
@@ -2030,7 +1972,6 @@ function Library:ApplyLucideIcon(ImageGui: ImageLabel | ImageButton, Icon: Icon,
     FillInstance(ImageContent(Icon), ImageGui)
 end
 
---// Main Instances \\-
 local function SafeParentUI(Instance: Instance, Parent: Instance | () -> Instance)
     local success, _error = pcall(function()
         if not Parent then
@@ -2107,7 +2048,6 @@ local ModalElement = New("TextButton", {
     Parent = ScreenGui,
 })
 
---// Floats and Overlays
 local Floats = New("Frame", {
     BackgroundTransparency = 1,
     Size = UDim2.fromScale(1, 1),
@@ -2127,7 +2067,6 @@ local Overlay = New("Frame", {
 Library.Floats = Floats
 Library.Overlay = Overlay
 
---// Efeitos animados \\--
 Library.FX = { items = {}, clock = 0 }
 
 function Library.FX.add(object, update, always)
@@ -2166,13 +2105,12 @@ function Library.FX.pop(object, from)
     TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
--- notificacoes vivas: fundo suave em movimento, borda girando e titulo brilhando
 function Library.FX.notify(card, stroke, title)
     local scheme = Library.Scheme
     local base, accent = scheme.MainColor, scheme.AccentColor
     local blue = Color3.fromRGB(45, 110, 190)
 
-    Library:RemoveFromRegistry(card) -- o degrade passa a controlar a cor
+    Library:RemoveFromRegistry(card)
     card.BackgroundColor3 = Color3.new(1, 1, 1)
     local back = New("UIGradient", {
         Color = ColorSequence.new({
@@ -2252,7 +2190,6 @@ Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
---// Cursor
 local Cursor
 local CursorCross
 local InnerCross = {}
@@ -2329,7 +2266,6 @@ local function RestoreMouseIcon()
     if Cursor then Cursor.Visible = false end
 end
 
---// Notification \\--
 local NotificationArea
 local NotifyOrder = {}
 do
@@ -2349,7 +2285,6 @@ do
     )
 end
 
---// Icons \\--
 local CheckIcon, ArrowIcon, ResizeIcon, KeyIcon, MoveIcon, PopOutIcon, CloseIcon, SettingsIcon
 function Library:SetIconModule(module: IconModule)
     FetchIcons = true
@@ -2389,7 +2324,6 @@ end
 
 CheckIcon = CheckIcon or Library:GetCustomIcon(CustomImageManager.GetAsset("CheckIcon"))
 
---// Lib Functions \\--
 Library.Cursor = {}
 
 function Library.Cursor:ResetCross()
@@ -2443,43 +2377,36 @@ function Library.Cursor:ChangeIconSize(Size: UDim2)
     CursorCustomImage.Size = Size
 end
 
---// DEPRECATED
 function Library:ChangeCursorCrossColor(Color: Color3)
     warn("Obsidian:ChangeCursorCrossColor is deprecated, please use Obsidian.Cursor:ChangeCrossColor instead.")
     Library.Cursor:ChangeCrossColor(Color)
 end
 
---// DEPRECATED
 function Library:ResetCursorCross()
     warn("Obsidian:ResetCursorCross is deprecated, please use Obsidian.Cursor:ResetCross instead.")
     Library.Cursor:ResetCross()
 end
 
---// DEPRECATED
 function Library:ChangeCursorIcon(ImageId: string)
     warn("Obsidian:ChangeCursorIcon is deprecated, please use Obsidian.Cursor:ChangeIcon instead.")
     Library.Cursor:ChangeIcon(ImageId)
 end
 
---// DEPRECATED
 function Library:ChangeCursorIconColor(Color: Color3)
     warn("Obsidian:ChangeCursorIconColor is deprecated, please use Obsidian.Cursor:ChangeIconColor instead.")
     Library.Cursor:ChangeIconColor(Color)
 end
 
---// DEPRECATED
 function Library:ChangeCursorIconSize(Size: UDim2)
     warn("Obsidian:ChangeCursorIconSize is deprecated, please use Obsidian.Cursor:ChangeIconSize instead.")
     Library.Cursor:ChangeIconSize(Size)
 end
 
---// DEPRECATED
 function Library:ResetCursorIcon()
     warn("Obsidian:ResetCursorIcon is deprecated, please use Obsidian.Cursor:ResetIcon instead.")
     Library.Cursor:ResetIcon()
 end
 
---// Colors \\--
 function Library:GetBetterColor(Color: Color3, Add: number): Color3
     Add = Add * (Library.IsLightTheme and -4 or 2)
     return Color3.fromRGB(
@@ -2643,7 +2570,6 @@ function PositionDraggable(UI: GuiObject, StartPos: UDim2?)
     UI.Position = GetNonOverlappingPosition(UI, StartPos)
 end
 
---// Window Snapping \\--
 local function GetCoreGuiInset(): (Vector2, Vector2)
     local Success, TopLeft, BottomRight = pcall(function()
         return GuiService:GetGuiInset()
@@ -2701,7 +2627,7 @@ local function GetSnapGuideOffset(Name: string, SnappedValue: number, ElemDimens
         return SnappedValue + ElemDimension / 2
     end
 
-    return SnappedValue -- LeftEdge / TopEdge
+    return SnappedValue
 end
 
 function Library:MakeDraggable(
@@ -2845,7 +2771,6 @@ function Library:MakeDraggable(
                 end
             end
 
-            -- Deslizamento suave (inércia)
             local targetPos = UDim2.new(FramePos.X.Scale, NewX, FramePos.Y.Scale, NewY)
             StopDragTween()
             dragTween = TweenService:Create(UI, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -3025,7 +2950,6 @@ function Library:AddBlank(Frame: GuiObject, Size: UDim2)
     })
 end
 
---// Animations \\--
 local ActiveTabTweens = setmetatable({}, { __mode = "k" })
 
 function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?, PreviousTab: any?)
@@ -3076,8 +3000,8 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
             local PreviousOrder = PreviousTab.Button.LayoutOrder
             if CurrentOrder and PreviousOrder and Tab.IsSubTab then
                 StartPosition = CurrentOrder > PreviousOrder and StartingPositions.Right or StartingPositions.Left
-            elseif CurrentOrder and PreviousOrder then -- this may be unnecessary but oh well
-                StartPosition = CurrentOrder > PreviousOrder and StartingPositions.Top or StartingPositions.Bottom -- bigger order means its under the current button
+            elseif CurrentOrder and PreviousOrder then
+                StartPosition = CurrentOrder > PreviousOrder and StartingPositions.Top or StartingPositions.Bottom
             else
                 StartPosition = StartingPositions.Bottom
             end
@@ -3087,7 +3011,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
             StartPosition = StartingPositions.Top
         elseif SwipeFrom == "right" then
             StartPosition = StartingPositions.Right
-        else -- bottom (Default)
+        else
             StartPosition = StartingPositions.Bottom
         end
 
@@ -3130,7 +3054,6 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 end
 
---// Pop Out \\--
 function Library:MakeBoxPopOut(Box: any, Options: {
     Enabled: boolean?,
     Header: GuiObject?,
@@ -3177,7 +3100,6 @@ function Library:MakeBoxPopOut(Box: any, Options: {
     local DragChanged: RBXScriptConnection?
     local DragDidMove = false
 
-    --// UI Handler
     local function GetPopOutWidth(): number
         if typeof(Box.PopOutWidth) == "number" then
             return math.max(50, math.floor(Box.PopOutWidth + 0.5))
@@ -3455,7 +3377,6 @@ function Library:MakeBoxPopOut(Box: any, Options: {
         ApplyPopOutWidth()
     end
 
-    --// Drag Handler
     local function StopDrag()
         if DragState == "Idle" then
             return
@@ -3599,7 +3520,6 @@ function Library:MakeBoxPopOut(Box: any, Options: {
     end))
 end
 
---// Deprecated \\--
 function Library:MakeOutline(Frame: GuiObject, Corner: number?, ZIndex: number?)
     warn("Obsidian:MakeOutline is deprecated, please use Obsidian:AddOutline instead.")
     local Holder = New("Frame", {
@@ -4058,7 +3978,6 @@ function Library:AddDraggableImageButton(...)
     return DraggableImageButton
 end
 
---// Watermark
 do
     local label = Library:AddDraggableLabel("")
     local custom: string?
@@ -4105,7 +4024,6 @@ do
     end
 end
 
---// Context Menu \\--
 local CurrentMenu
 
 local function CloseMenus(Until: any?, ShouldClose: ((Menu: any) -> boolean)?)
@@ -4129,7 +4047,7 @@ function Library:AddContextMenu(
     List: number?,
     ActiveCallback: (Active: boolean) -> ()?,
     IgnoreCornerRadius: boolean?,
-    SpecificCornersOnly: ("top" | "bottom" | "no_left" | "no_top_left")?, -- stupid way of doing this
+    SpecificCornersOnly: ("top" | "bottom" | "no_left" | "no_top_left")?,
     AnimationType: ("Dropdown" | "KeyPicker" | "ColorPicker" | "none")?
 )
     local Menu
@@ -4500,7 +4418,6 @@ Library:GiveSignal(UserInputService.InputBegan:Connect(function(Input: InputObje
     end
 end))
 
---// Tooltip \\--
 local TooltipLabel = New("TextLabel", {
     BackgroundColor3 = "MainColor",
     TextSize = Style.Small,
@@ -4695,9 +4612,9 @@ do
             Connections = {},
 
             Text = Info.Text,
-            Value = Info.Default, -- Key
-            Modifiers = Info.DefaultModifiers, -- Modifiers
-            DisplayValue = Info.Default, -- Picker Text
+            Value = Info.Default,
+            Modifiers = Info.DefaultModifiers,
+            DisplayValue = Info.Default,
 
             Blacklisted = Info.Blacklisted,
             BlacklistedModifiers = Info.BlacklistedModifiers,
@@ -4739,7 +4656,6 @@ do
         local Picking = false
         local IsForButton = ParentObj.Type == "Button" or ParentObj.Type == "SubButton"
 
-        -- Special Keys
         local SpecialKeys = {
             ["MB1"] = Enum.UserInputType.MouseButton1,
             ["MB2"] = Enum.UserInputType.MouseButton2,
@@ -4752,7 +4668,6 @@ do
             [Enum.UserInputType.MouseButton3] = "MB3",
         }
 
-        -- Modifiers
         local Modifiers = {
             ["LAlt"] = Enum.KeyCode.LeftAlt,
             ["RAlt"] = Enum.KeyCode.RightAlt,
@@ -5107,7 +5022,7 @@ do
                 Label.Position = (not IsPress and not Normal) and UDim2.fromOffset(22, 0) or UDim2.fromOffset(0, 0)
             end
 
-            KeyPicker.DoClick = function(...) end --// make luau lsp shut up
+            KeyPicker.DoClick = function(...) end
             table.insert(KeyPicker.Connections, Holder.MouseButton1Click:Connect(function()
                 if KeyPicker.Mode == "Press" then
                     KeyPicker:DoClick()
@@ -5694,7 +5609,6 @@ do
 
             KeyPicker:Display("...")
 
-            -- Wait for any input --
             local ActiveModifiers = {}
             local CurrentInput = nil
 
@@ -5738,7 +5652,6 @@ do
                 return true
             end
 
-            -- Wait for the first valid InputBegan --
             while true do
                 local InputObj = UserInputService.InputBegan:Wait()
                 if UserInputService:GetFocusedTextBox() ~= nil then
@@ -5752,13 +5665,11 @@ do
                 end
             end
 
-            -- If it's a modifier key, we wait for either its release or another input --
             while IsModifierInput(CurrentInput) do
                 if CurrentInput.KeyCode == Enum.KeyCode.Escape then
                     break
                 end
 
-                -- Display the current state including the current modifier key --
                 local ModName = ModifiersInput[CurrentInput.KeyCode]
                 if ModName then
                     local text = if #ActiveModifiers > 0 then table.concat(ActiveModifiers, " + ") .. " + " .. ModName .. " + ..." else ModName .. " + ..."
@@ -5799,9 +5710,8 @@ do
                 end
 
                 if Released then
-                    break -- Use modifier key as bind
+                    break
                 elseif NextInput then
-                    -- Add another modifier or continue to normal key
                     local OldModName = ModifiersInput[CurrentInput.KeyCode]
                     if OldModName and not table.find(ActiveModifiers, OldModName) then
                         ActiveModifiers[#ActiveModifiers + 1] = OldModName
@@ -6031,7 +5941,6 @@ do
             })
         )
 
-        --// Color Menu \\--
         local MapSize = Library.IsMobile and 140 or 200
         local BarWidth = 16
         local MenuWidth = MapSize + BarWidth + 6 + 12
@@ -6074,7 +5983,6 @@ do
         ColorMenu.List.Padding = UDim.new(0, 0)
         ColorPicker.ColorMenu = ColorMenu
 
-        --// Content Holder \\--
         local ContentHolder = New("Frame", {
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
@@ -6093,7 +6001,6 @@ do
             Parent = ContentHolder,
         })
 
-        --// Footer \\--
         local FooterHeight = Library.IsMobile and 30 or 22
 
         local FooterBackground = New("Frame", {
@@ -6172,7 +6079,6 @@ do
             Parent = ColorHolder,
         })
 
-        --// Sat Map
         local SatVipMap = New("ImageButton", {
             BackgroundColor3 = ColorPicker.Value,
             Image = CustomImageManager.GetAsset("SaturationMap"),
@@ -6195,7 +6101,6 @@ do
             Parent = SatVibCursor,
         })
 
-        --// Hue
         local HueSelector = New("TextButton", {
             Size = UDim2.fromOffset(BarWidth, MapSize),
             Text = "",
@@ -6217,7 +6122,6 @@ do
             Parent = HueSelector,
         })
 
-        --// Alpha
         local TransparencySelector, TransparencyColor, TransparencyCursor
         if Info.Transparency then
             TransparencySelector = New("ImageButton", {
@@ -6253,7 +6157,6 @@ do
             })
         end
 
-        --// Resizing \\--
         local ResizeGrabber
         if Info.Resizable then
             local BaseMapSize = 200
@@ -6428,7 +6331,6 @@ do
             })
         )
 
-        --// Context Menu \\--
         local ContextMenu
         ContextMenu = Library:AddContextMenu(Holder, UDim2.fromOffset(93, 0), function()
             return { Holder.AbsoluteSize.X + 1.5, 0.5 }
@@ -6484,7 +6386,7 @@ do
                 Library.CopiedColor = { ColorPicker.Value, ColorPicker.Transparency }
             end)
 
-            ColorPicker.SetValueRGB = function(...) end --// make luau lsp shut up
+            ColorPicker.SetValueRGB = function(...) end
             CreateButton("Paste color", function()
                 if not Library.CopiedColor then
                     return
@@ -6508,7 +6410,6 @@ do
             end
         end
 
-        --// Copy/Paste Buttons \\--
         local ActionHolder = New("Frame", {
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 20),
@@ -6624,7 +6525,6 @@ do
             end)
         end))
 
-        --// End \\--
         function ColorPicker:SetHSVFromRGB(Color)
             ColorPicker.Hue, ColorPicker.Sat, ColorPicker.Vib = Color:ToHSV()
         end
@@ -9725,8 +9625,6 @@ end
             local IsDictionary = not IsSequentialArray(Values)
             local FormatListValue = Dropdown.FormatListValue or Dropdown.FormatValue
 
-            --// Fuzzy-match dropdown values the same way the sidebar search
-            --// does, so e.g. "clr" can find "Clear Inventory" in a list \\--
             local SearchQuery = SearchBox and NormalizeSearch(LowerText(SearchBox.Text)) or ""
             local IsSearching = SearchQuery ~= ""
 
@@ -9800,7 +9698,6 @@ end
                         continue
                     end
 
-                    --// Best matches first; ties fall back to original order \\--
                     table.sort(Items, function(A, B)
                         if A.MatchScore ~= B.MatchScore then
                             return A.MatchScore > B.MatchScore
@@ -10784,7 +10681,6 @@ end
                 cf, size = object:GetBoundingBox()
             end
             center = cf.Position
-            -- Project the oriented box onto each world axis, even for offset pivots.
             extent = (cf.RightVector:Abs() * size.X + cf.UpVector:Abs() * size.Y + cf.LookVector:Abs() * size.Z) * 0.5
         end
         local preferredFov = Viewport.Camera.FieldOfView
@@ -10800,8 +10696,6 @@ end
             local r = math.max(extent.Magnitude, 0.001)
             local distance = 0
             local cp, sp = math.cos(elevation), math.sin(elevation)
-            -- Solve the frustum inequalities at all eight corners. A rotating object
-            -- uses a yaw-independent horizontal radius to avoid camera breathing.
             for _, sx in { -1, 1 } do
                 for _, sy in { -1, 1 } do
                     for _, sz in { -1, 1 } do
@@ -11564,7 +11458,6 @@ end
         return Video
     end
 
-    -- Charts share the passthrough layout and lifetime. No per-chart render loop.
     function Funcs:AddChart(Idx, Info)
         if self.Destroyed then
             return nil
@@ -12293,7 +12186,6 @@ function Library:Notify(...)
         Data.SoundId = select(3, ...)
         Data.Volume = select(4, ...) or 3
     end
-    -- icone conforme o tipo do aviso
     local kind = typeof(Info) == "table" and Info.Kind or nil
     local styles = {
         Info = { "info" }, Success = { "circle-check", Color3.fromRGB(90, 220, 130) },
@@ -12312,7 +12204,6 @@ function Library:Notify(...)
         end
     end
 
-    -- Impede que o aviso de Line Lag seja duplicado enquanto ainda estiver ativo.
     local notificationText = (tostring(Data.Title or "") .. " " .. tostring(Data.Description or "")):lower():gsub("[^%w]", "")
     if notificationText:find("linelag", 1, true) then
         for _, existingData in pairs(Library.Notifications) do
@@ -12658,7 +12549,6 @@ function Library:Notify(...)
 
     Data.Holder = Holder
 
-    -- Evita uma pilha infinita: mantém no máximo quatro notificações ativas.
     while #NotifyOrder >= 4 do
         local oldest = NotifyOrder[1]
         local oldestData = oldest and Library.Notifications[oldest]
@@ -12736,7 +12626,6 @@ function Library:CreateWindow(WindowInfo)
 
     local TabButtonsStyle = WindowInfo.TabButtonsStyle
 
-    --// Old Naming \\--
     if WindowInfo.Compact ~= nil then
         WindowInfo.SidebarCompacted = WindowInfo.Compact
     end
@@ -13121,7 +13010,6 @@ function Library:CreateWindow(WindowInfo)
             MainFrame.Position = UDim2.new(0.5, -MainFrame.Size.X.Offset / 2, 0.5, -MainFrame.Size.Y.Offset / 2)
         end
 
-        --// Top Bar \\-
         TopBar = New("Frame", {
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 48),
@@ -13129,7 +13017,6 @@ function Library:CreateWindow(WindowInfo)
         })
         Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
 
-        --// Title \\--
         TitleHolder = New("Frame", {
             BackgroundTransparency = 1,
             Size = UDim2.new(0, InitialLeftWidth, 1, 0),
@@ -13192,7 +13079,6 @@ function Library:CreateWindow(WindowInfo)
         end
         RefreshWindowTitleSize()
         
-        --// Top Right Bar \\--
         RightWrapper = New("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
             BackgroundTransparency = 1,
@@ -13325,7 +13211,6 @@ function Library:CreateWindow(WindowInfo)
             })
         end
 
-        --// Bottom Bar \\--
         local BottomClip = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
             BackgroundTransparency = 1,
@@ -13369,7 +13254,6 @@ function Library:CreateWindow(WindowInfo)
             Parent = BottomBackground,
         })
 
-        --// Footer \\-
         FooterLabel = New("TextLabel", {
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
@@ -13380,7 +13264,6 @@ function Library:CreateWindow(WindowInfo)
             Parent = BottomBar,
         })
 
-        --// Resize Button \\--
         if WindowInfo.Resizable then
             ResizeButton = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 0),
@@ -13407,7 +13290,6 @@ function Library:CreateWindow(WindowInfo)
             Parent = ResizeButton,
         })
 
-        --// Tabs (sidebar fixa na esquerda) \\--
         print("[Basalt] sidebar v2")
         Tabs = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -13437,7 +13319,6 @@ function Library:CreateWindow(WindowInfo)
             Parent = Tabs,
         })
 
-        --// Container \\--
 Container = New("Frame", {
     AnchorPoint = Vector2.new(0, 0),
     BackgroundColor3 = function()
@@ -13498,7 +13379,6 @@ Container = New("Frame", {
         end
     end
 
-    --// Window Table \\--
     local Window = {}
     local FadeGroup
 
@@ -13787,7 +13667,6 @@ Container = New("Frame", {
     end
 
     function Window:SetSidebarWidth(Width)
-        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
         Width = math.max(48, tonumber(Width) or 48)
         LastExpandedWidth = Width
         return Width
@@ -13988,7 +13867,6 @@ Container = New("Frame", {
             })
         end
 
-        --// Tab Container \\--
         TabContainer = New("Frame", {
             BackgroundTransparency = 1,
             Position = UDim2.fromScale(0, 0),
@@ -14104,7 +13982,6 @@ Container = New("Frame", {
             end
         end
 
-        --// Tab Table \\--
         local Tab = {
             Name = Name,
             Description = Description,
@@ -14137,7 +14014,6 @@ Container = New("Frame", {
             Tabboxes = {},
             DependencyGroupboxes = {},
 
-            --// Sub Tabs \\--
             HasSubTabs = HasSubTabs,
             SubTabBar = SubTabBar,
             SubTabHolder = SubTabHolder,
@@ -14148,7 +14024,6 @@ Container = New("Frame", {
             PreviousSubTab = nil,
         }
 
-        --// Warning Box \\--
         local WarningBoxHolder = New("Frame", {
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
@@ -14260,7 +14135,6 @@ Container = New("Frame", {
             })
         end
 
-        --// Tab Handlers \\--
         function Tab:UpdateWarningBox(Info)
             if HasSubTabs then
                 error(string.format("Tab '%s' uses SubTabs, update the warning box of a subtab instead", Name))
@@ -14672,7 +14546,6 @@ Container = New("Frame", {
                     end
                 end
 
-                --// Execution \\--
                 if not Tabbox.ActiveTab then
                     Tab:Show()
                 end
@@ -14753,12 +14626,10 @@ Container = New("Frame", {
             return AddTabbox(self, Info)
         end
 
-        --// Deprecated - Use Tab:AddTabbox instead.
         function Tab:AddLeftTabbox(Name)
             return Tab:AddTabbox({ Side = 1, Name = Name })
         end
 
-        --// Deprecated - Use Tab:AddTabbox instead.
         function Tab:AddRightTabbox(Name)
             return Tab:AddTabbox({ Side = 2, Name = Name })
         end
@@ -15214,12 +15085,10 @@ Container = New("Frame", {
             return Groupbox
         end
 
-        --// Deprecated - Use Tab:AddGroupbox instead.
         function Tab:AddLeftGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
             return Tab:AddGroupbox({ Side = 1, Name = Name, IconName = IconName, Visible = Visible, Collapsed = Collapsed, DisableCollapsing = DisableCollapsing })
         end
 
-        --// Deprecated - Use Tab:AddGroupbox instead.
         function Tab:AddRightGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
             return Tab:AddGroupbox({ Side = 2, Name = Name, IconName = IconName, Visible = Visible, Collapsed = Collapsed, DisableCollapsing = DisableCollapsing })
         end
@@ -15513,7 +15382,6 @@ Container = New("Frame", {
             Library.Tabs[TabKey] = nil
         end
 
-        --// Execution \\--
         if typeof(Tooltip) == "string" then
             Tab.TooltipTable = Library:AddTooltip(Tooltip, nil, TabButton)
         end
@@ -15648,7 +15516,6 @@ Container = New("Frame", {
                 Icon = TabIcon,
             })
 
-            --// Tab Container \\--
             TabContainer = New("ScrollingFrame", {
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
@@ -15672,7 +15539,6 @@ Container = New("Frame", {
             })
         end
 
-        --// Tab Table \\--
         local Tab = {
             Description = Description,
             IsKeyTab = true,
@@ -15912,7 +15778,6 @@ Container = New("Frame", {
             end
         end
 
-        --// Execution \\--
         if typeof(Tooltip) == "string" then
             Tab.TooltipTable = Library:AddTooltip(Tooltip, nil, TabButton)
         end
@@ -16042,7 +15907,6 @@ Container = New("Frame", {
                 Icon = TabIcon,
             })
 
-            --// Tab Container \\--
             TabContainer = New("Frame", {
                 BackgroundTransparency = 1,
                 Position = UDim2.fromScale(0, 0),
@@ -16052,7 +15916,6 @@ Container = New("Frame", {
             })
         end
 
-        --// Tab Table \\--
         local Tab = {
             Name = Name,
             Description = Description,
@@ -16219,7 +16082,6 @@ Container = New("Frame", {
             Library.Tabs[Name] = nil
         end
 
-        --// Execution \\--
         if typeof(Tooltip) == "string" then
             Tab.TooltipTable = Library:AddTooltip(Tooltip, nil, TabButton)
         end
@@ -16924,7 +16786,6 @@ Container = New("Frame", {
         end
     end
 
-    --// Execution \\--
     Library:GiveSignal(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
         Library:UpdateSearch(SearchBox.Text)
     end))
@@ -16935,14 +16796,12 @@ Container = New("Frame", {
         end
 
         if Input.KeyCode == Enum.KeyCode.Escape then
-            -- Releasing focus from a text input takes priority and never toggles the window --
             local FocusedBox = UserInputService:GetFocusedTextBox()
             if FocusedBox then
                 FocusedBox:ReleaseFocus()
                 return
             end
 
-            -- Dismiss the topmost dialog before closing any open menu --
             if Library.ActiveDialog and Library.ActiveDialog.OutsideClickDismiss ~= false then
                 Library.ActiveDialog:Dismiss()
                 return
@@ -17006,7 +16865,6 @@ function Library:CreateLoading(LoadingInfo)
         SidebarWidth = LoadingInfo.SidebarWidth,
     }
 
-    --// ScreenGui \\--
     local ScreenGui = New("ScreenGui", {
         Name = "ObsidianLoading",
         DisplayOrder = 999,
@@ -17026,7 +16884,6 @@ function Library:CreateLoading(LoadingInfo)
         end)
     end)
 
-    --// Main Frame \\--
     local MainFrame = New("TextButton", {
         Name = "Main",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -17050,7 +16907,6 @@ function Library:CreateLoading(LoadingInfo)
     table.insert(Library.Scales, MainScale)
     Library.ScalesOffset[MainScale] = Library.IsMobile and 0.2 or 0
 
-    --// Layout Containers \\--
     local Container = New("Frame", {
         Name = "Content",
         BackgroundTransparency = 1,
@@ -17082,7 +16938,6 @@ function Library:CreateLoading(LoadingInfo)
         Parent = SideBar,
     })
 
-    --// Top Bar \\--
     local TopBar = New("Frame", {
         Name = "TopBar",
         BackgroundTransparency = 1,
@@ -17147,7 +17002,6 @@ function Library:CreateLoading(LoadingInfo)
         Size = UDim2.new(1, 0, 0, 1),
     })
 
-    --// Loading Content Elements \\--
     local InnerContent = New("Frame", {
         Name = "InnerContent",
         BackgroundTransparency = 1,
@@ -17218,7 +17072,6 @@ function Library:CreateLoading(LoadingInfo)
         Parent = InnerContent,
     })
 
-    --// Progress Bar \\--
     local SliderBar = New("Frame", {
         BackgroundColor3 = "MainColor",
         Size = UDim2.new(0.7, 0, 0, 15),
@@ -17256,7 +17109,6 @@ function Library:CreateLoading(LoadingInfo)
         Parent = ProgressLabel,
     })
 
-    --// Sidebar Object \\--
     local SidebarScrolling = New("ScrollingFrame", {
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -17305,7 +17157,6 @@ function Library:CreateLoading(LoadingInfo)
     setmetatable(SidebarObject, BaseGroupbox)
     Loading.Sidebar = SidebarObject
 
-    --// Error Frame \\--
     local ErrorFrame = New("Frame", {
         Name = "Error",
         BackgroundTransparency = 1,
@@ -17413,15 +17264,14 @@ function Library:CreateLoading(LoadingInfo)
         end
     end
 
-    --// Content Page \\--
     function Loading:RecalculateLoadingHeight()
         if not Loading.AutoResizeHeight then
             return
         end
 
         local RequiredHeight =
-              49 -- TopBar
-            + 48 -- Padding
+              49
+            + 48
             + InnerContent.UIListLayout.AbsoluteContentSize.Y
 
         Loading.WindowHeight = math.max(Loading.BaseWindowHeight, RequiredHeight)
@@ -17480,7 +17330,6 @@ function Library:CreateLoading(LoadingInfo)
         Loading:SetCurrentStep(Loading.CurrentStep)
     end
 
-    --// Size \\--
     function Loading:SetWindowHeight(Height)
         Loading.WindowHeight = Height
         Loading:UpdateLayout()
@@ -17501,13 +17350,11 @@ function Library:CreateLoading(LoadingInfo)
         Loading:UpdateLayout()
     end
 
-    --// Sidebar \\--
     function Loading:ShowSidebarPage(Bool)
         Loading.ShowSidebar = Bool
         Loading:UpdateLayout()
     end
 
-    --// Error Page \\--
     function Loading:ShowErrorPage(Enabled)
         Loading.IsError = Enabled
         InnerContent.Visible = not Enabled
@@ -17528,15 +17375,15 @@ function Library:CreateLoading(LoadingInfo)
 
         local HasButtons = ErrorButtonsHolder.Visible
         local RequiredHeight =
-              49                        -- TopBar
-            + 15                        -- Padding Top
-            + 18                        -- Title Height
-            + 6                         -- Padding between Title and Label
-            + ErrorY                    -- Label Height
-            + 15                        -- Padding between Label and Buttons
-            + (HasButtons and 48 or 0)  -- Buttons Area
+              49
+            + 15
+            + 18
+            + 6
+            + ErrorY
+            + 15
+            + (HasButtons and 48 or 0)
 
-        Loading.WindowErrorHeight = RequiredHeight -- math.max(Loading.WindowHeight, RequiredHeight)
+        Loading.WindowErrorHeight = RequiredHeight
     end
 
     function Loading:SetErrorMessage(Text)
@@ -17642,7 +17489,6 @@ function Library:CreateLoading(LoadingInfo)
         Loading:UpdateLayout()
     end
 
-    --// Destroy/Continue \\--
     function Loading:Destroy()
         if spinConnection then
             spinConnection:Disconnect()
@@ -17717,7 +17563,6 @@ function Library:Unload()
     end
     table.clear(owners)
 
-    --// Disconnect connections
     for Index = #Library.Signals, 1, -1 do
         local Connection = table.remove(Library.Signals, Index)
 
@@ -17726,7 +17571,6 @@ function Library:Unload()
         end
     end
 
-    --// Run Unload Callbacks
     for _ = 1, #Library.UnloadSignals do
         local Callback = table.remove(Library.UnloadSignals, 1)
 
@@ -17735,7 +17579,6 @@ function Library:Unload()
         end
     end
 
-    --// Destroy elements
     for Index = #Library.Tabs, 1, -1 do
         local Tab = table.remove(Library.Tabs, Index)
 
@@ -17764,7 +17607,6 @@ function Library:Unload()
         ScreenGui:Destroy()
     end
 
-    --// Clear tables
     table.clear(Library.Registry)
 
     table.clear(Options)
@@ -17805,13 +17647,7 @@ end
 
 getgenv().Library = Library
 
--- ============================================================
--- PATCH FINAL v5: inicializacao apos CreateWindow, botao transparente, logo,
--- animacao de recolher/abrir e notificacoes empilhadas.
 
--- ============================================================
--- ICONES: troca os emojis dos textos por icones Lucide.
--- Se um icone nao carregar, o emoji original continua aparecendo.
 Library.EmojiIcons = {
     ["🍪"] = { "cookie" }, ["⚽"] = { "volleyball", "circle-dot" }, ["⚙"] = { "settings" },
     ["⭐"] = { "star" }, ["★"] = { "star" }, ["♥"] = { "heart" }, ["💢"] = { "angry", "flame" },
@@ -17836,19 +17672,19 @@ function Library._Iconify(object: any)
         if not image then return end
         local size = object.TextSize
         image.Size = UDim2.fromOffset(size, size)
-        if image:IsA("TextLabel") then -- icone em fonte
+        if image:IsA("TextLabel") then
             image.TextColor3 = object.TextColor3
             image.TextTransparency = object.TextTransparency
-        else -- icone em imagem
+        else
             image.ImageColor3 = object.TextColor3
             image.ImageTransparency = object.TextTransparency
         end
 
-        if object.Text == "" then -- so o icone, centralizado
+        if object.Text == "" then
             padding.PaddingLeft = UDim.new(0, 0)
             image.AnchorPoint = Vector2.new(0.5, 0.5)
             image.Position = UDim2.fromScale(0.5, 0.5)
-        else -- icone logo antes do texto
+        else
             padding.PaddingLeft = UDim.new(0, size + 6)
             image.AnchorPoint = Vector2.new(1, 0.5)
             image.Position = if object.TextXAlignment == Enum.TextXAlignment.Left
@@ -17930,14 +17766,12 @@ function Library._WatchIcons(root: Instance)
     end
 end
 
--- ============================================================
--- MASCOTE BASALT: luazinha viva + animacoes de abrir/fechar
 function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     Library._WatchIcons(ScreenGui)
     local rng = Random.new()
     local WHITE = Color3.fromRGB(240, 244, 255)
     local SIZE = 56
-    local GRAVITY = 650 -- menor = cai mais devagar; 0 = nunca cai
+    local GRAVITY = 650
 
     local function make(class, props, parent)
         local object = Instance.new(class)
@@ -17974,7 +17808,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return a + (b - a) * t
     end
 
-    -- ---------- corpo e rosto ----------
     local Button = make("ImageButton", {
         Name = "FloatingToggle", AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(1, -48, 1, -48), Size = UDim2.fromOffset(SIZE, SIZE),
@@ -18023,7 +17856,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     Library.FloatingIcon = Body
     Library.FloatingHint = nil
 
-    -- ---------- estado ----------
     local mood, moodUntil = "idle", 0
     local anger = 0
     local clock, lastActivity = 0, 0
@@ -18123,8 +17955,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
-    -- ---------- subir e entrar no hub ----------
-    local perch: Vector2? = nil -- posicao relativa ao canto do hub
+    local perch: Vector2? = nil
     local landedAt, riseTo = nil, nil
     local nextClimb = 8
 
@@ -18139,7 +17970,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         local offset = position - corner
         if offset.X < 0 or offset.X > size.X or offset.Y < -50 or offset.Y > size.Y then return false end
         if offset.Y < 35 then
-            offset = Vector2.new(offset.X, -SIZE / 2 + 4) -- sentado em cima
+            offset = Vector2.new(offset.X, -SIZE / 2 + 4)
         end
         perch = offset
         flying, velocity = false, Vector2.zero
@@ -18148,16 +17979,14 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return true
     end
 
-    -- ---------- ir ate um objetivo (biscoito, estrela) ----------
     local errand = nil
 
-    -- ---------- tedio: brincadeiras ----------
     local activity = nil
     local nextActivity, lastInput, lastGame, yawned = 9, 0, "", false
 
     local function stopActivity()
         if activity and activity.name == "hide" and perch then
-            perch = Vector2.new(perch.X, -SIZE / 2 + 4) -- sai do esconderijo
+            perch = Vector2.new(perch.X, -SIZE / 2 + 4)
         end
         activity = nil
     end
@@ -18180,9 +18009,9 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             chase = { 6, "curious" }, hide = { 14, "curious" }, walk = { 9, "idle" },
         }
         activity = { name = name, start = clock, ends = clock + info[name][1], mood = info[name][2] }
-        mood, moodUntil = activity.mood, activity.ends -- nao conta como interacao
+        mood, moodUntil = activity.mood, activity.ends
         if name == "hide" then
-            activity.side = rng:NextInteger(1, 3) -- esquerda, direita ou em cima
+            activity.side = rng:NextInteger(1, 3)
             activity.along = rng:NextNumber(0.25, 0.75)
         elseif name == "walk" then
             perch = Vector2.new(SIZE, -SIZE / 2 + 4)
@@ -18198,7 +18027,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         burst(center(), "!", Color3.fromRGB(255, 225, 110), 3, 45)
     end
 
-    -- ---------- fugir quando esta brava ----------
     local escape: Vector2? = nil
     local stamina, tiredUntil, dustTime = 4, 0, 0
     local feet = {}
@@ -18223,7 +18051,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return true
     end
 
-    -- ---------- mouse e toque ----------
     Library:GiveSignal(Button.MouseEnter:Connect(function()
         hovering = true
         if mood == "sleep" then
@@ -18240,8 +18067,8 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
         local at = Vector2.new(input.Position.X, input.Position.Y) - ScreenGui.AbsolutePosition
         pointer = at
-        if mood == "angry" then escape = nil end -- novo toque, nova fuga
-        if flee(at) then return end -- brava: nao deixa pegar
+        if mood == "angry" then escape = nil end
+        if flee(at) then return end
         lastInput = clock
         if activity and activity.name == "hide" then
             found()
@@ -18295,7 +18122,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 errand = nil
                 feel("surprised", 0.6)
             else
-                rub(pointer.X) -- no celular, esfregar o dedo faz carinho
+                rub(pointer.X)
             end
         end
     end))
@@ -18340,7 +18167,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         lastInput = clock
     end))
 
-    -- ---------- reage ao que acontece no hub ----------
     local OriginalNotify = Library.Notify
     if OriginalNotify then
         Library.Notify = function(...)
@@ -18381,7 +18207,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end
     end
 
-    -- ---------- desenho a cada frame ----------
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if Library.Unloaded or not Button.Parent then return end
         dt = math.min(dt, 1 / 30)
@@ -18398,26 +18223,23 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             watch()
         end
 
-        -- fisica: segurado ou voando
         local half = SIZE / 2
-        -- o hub fechou com ele dentro ou em cima: cai
         if perch and not hubRect() then
             perch = nil
             flying, velocity = true, Vector2.new(rng:NextNumber(-90, 90), -160)
             feel("surprised", 1.2, true)
         end
-        -- sono e tedio
         local sleepAfter = Library.TempoDormir or 30
         local away = clock - lastInput
         if mood == "sleep" and clock - lastInput < 0.2 then
-            feel("surprised", 1, true) -- acordou assustado
+            feel("surprised", 1, true)
             jump = 12
         end
         if away < 1 then yawned = false end
         if not yawned and away > sleepAfter - 3 and away < sleepAfter then
             yawned = true
             stopActivity()
-            mood, moodUntil = "surprised", clock + 1.5 -- bocejo
+            mood, moodUntil = "surprised", clock + 1.5
         end
         if activity and (clock > activity.ends or press or flying or escape or mood ~= activity.mood
             or ((activity.name == "hide" or activity.name == "walk") and not hubRect())) then
@@ -18432,7 +18254,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if activity and activity.name == "hide" then
             local corner, size = hubRect()
             if corner then
-                -- some atras da janela e de vez em quando espia pela borda
                 local t = clock - activity.start
                 local peek = t > 2.5 and math.clamp(math.sin((t - 2.5) * 2) * 2, 0, 1) or 0
                 local inside = SIZE / 2 + 6 - peek * (SIZE / 2 + 12)
@@ -18508,7 +18329,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 dustTime = 0
                 burst(position + Vector2.new(0, 28), "●", Color3.fromRGB(190, 190, 200), 1, 18)
             end
-            if stamina <= 0 then -- cansou: agora da para pegar
+            if stamina <= 0 then
                 escape, stamina, tiredUntil = nil, 4, clock + 3
                 burst(position, "💦", WHITE, 3, 40)
             end
@@ -18540,7 +18361,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         else
             escape = nil
             if mood ~= "angry" then stamina = 4 end
-            -- depois de um tempo no chao, volta a flutuar
             if landedAt and clock - landedAt > 4 and mood ~= "angry" then
                 riseTo, landedAt = position.Y - 110, nil
             end
@@ -18555,7 +18375,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             math.clamp(position.Y, half, math.max(half, screen.Y - half))
         )
 
-        -- humor atual
         if clock > moodUntil then
             if mood == "dizzy" and anger >= 1 then
                 feel("angry", 8, true)
@@ -18631,7 +18450,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         angerMark.Visible = mood == "angry"
         angerMark.TextSize = 17 + math.sin(clock * 14) * 4
 
-        -- particulas do humor
         if clock > nextParticle then
             nextParticle = clock + 0.45
             if mood == "angry" then
@@ -18644,7 +18462,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             end
         end
 
-        -- mola de esticar/achatar, pulinho e tremedeira
         squashSpeed += (-squash * 240 - squashSpeed * 14) * dt
         squash = math.clamp(squash + squashSpeed * dt, -0.35, 0.35)
         jump = math.max(0, jump - dt * 30)
@@ -18663,7 +18480,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             extra = 360 * math.clamp((clock - activity.start) / 0.9, 0, 1)
             jump = math.max(jump, 16)
         elseif mood == "sleep" then
-            extra = 22 -- deitadinho
+            extra = 22
         end
         if (game == "dance" or game == "juggle") and rng:NextNumber(0, 1) < dt * 2.5 then
             burst(position - Vector2.new(0, 30), game == "dance" and "♪" or "✦", WHITE, 1, 30)
@@ -18675,7 +18492,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
             moon.Position = UDim2.fromOffset(half + math.cos(clock * 6) * 30,
                 half - 24 - math.abs(math.sin(clock * 6)) * 34)
         end
-        -- escondido fica atras da janela
         Button.ZIndex = game == "hide" and MainFrame.ZIndex - 1 or 800
         for side = 1, 2 do
             local stride = math.sin(clock * 28 + side * math.pi)
@@ -18686,7 +18502,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         Button.Position = UDim2.fromOffset(position.X, position.Y)
     end))
 
-    -- ---------- abrir e fechar ----------
     local BaseToggle = Library.Toggle
     local busy = false
 
@@ -18704,7 +18519,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         return 1 + 2.4 * u * u * u + 1.4 * u * u
     end
 
-    -- animacao em fatias: pecas criadas uma vez so; o hub apenas liga ou desliga
     if Library.AnimacaoAbrir == nil then Library.AnimacaoAbrir = true end
     local SLICES = 8
     local slices = {}
@@ -18773,7 +18587,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
                 if Library.Unloaded then return end
                 done()
                 feel("happy", 1.2, true)
-                pop(11) -- "engoliu" o hub
+                pop(11)
                 burst(center(), "✦", Color3.fromRGB(255, 225, 110), 5, 70)
             end)
             return
@@ -18782,7 +18596,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         task.delay(0.49, function()
             if Library.Unloaded then return end
             baseVisibility(true)
-            -- as fatias se abrem para os lados, revelando o hub
             for i, slice in slices do
                 local side = (i % 2 == 0) and 1 or -1
                 local y = corner.Y + height * (i - 0.5)
@@ -18796,7 +18609,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         end)
     end
 
-    -- diagnostico: maior travada nos 30 frames depois de abrir/fechar (console F9)
     local measuring = false
     local function measure(opening: boolean)
         if measuring then return end
@@ -18830,7 +18642,7 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
         if Library.AnimacaoAbrir and Library.Animations.Enabled ~= false and not Library.MascoteEscondido then
             warp(opening)
         else
-            baseVisibility(opening) -- instantaneo: nenhum efeito na tela
+            baseVisibility(opening)
             feel(opening and "happy" or "surprised", 1)
             pop(opening and 7 or -5)
         end
@@ -18853,7 +18665,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
 
     Library._InstallVisual(MainFrame, ScreenGui)
 
-    -- animacao de entrada quando o hub ja abre sozinho
     if Library.AnimacaoAbrir and Library.Toggled and Library.Animations.Enabled ~= false
         and not Library.MascoteEscondido then
         task.defer(function()
@@ -18865,8 +18676,6 @@ function Library._InstallMascot(ScreenGui: ScreenGui, MainFrame: GuiObject)
     end
 end
 
--- ============================================================
--- EXTRAS DO MASCOTE: falas, comida, amizade, bola, estrela, jogo, amigos e fogos
 function Library._InstallExtras(api)
     local rng = Random.new()
     local make, glyph, burst, feel = api.make, api.glyph, api.burst, api.feel
@@ -18874,7 +18683,6 @@ function Library._InstallExtras(api)
     local WHITE = Color3.fromRGB(240, 244, 255)
     local GOLD = Color3.fromRGB(255, 215, 90)
 
-    -- ---------- salvar progresso ----------
     local points, record = 0, 0
     pcall(function()
         local a, b = readfile("BasaltMascote.txt"):match("(%d+);(%d+)")
@@ -18884,7 +18692,6 @@ function Library._InstallExtras(api)
         pcall(function() writefile("BasaltMascote.txt", string.format("%d;%d", points, record)) end)
     end
 
-    -- ---------- balao de fala ----------
     local bubble = make("TextLabel", {
         AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(170, 34), Visible = false,
         BackgroundColor3 = WHITE, BorderSizePixel = 0, Text = "", TextWrapped = true,
@@ -18895,7 +18702,7 @@ function Library._InstallExtras(api)
     bubble.TextColor3, bubble.Size = WHITE, UDim2.fromOffset(190, 40)
     local bubbleTime = 0
     local function say(text: string, duration: number?)
-        if not Library.Falas or Library.MascoteEscondido then return end -- falas desligadas
+        if not Library.Falas or Library.MascoteEscondido then return end
         bubble.Text, bubble.Visible = text, true
         Library._Type(bubble)
         bubbleTime = duration or 2.2
@@ -18908,7 +18715,6 @@ function Library._InstallExtras(api)
         happy = { "eba!", "boa!" }, sad = { "ah não...", "poxa" }, surprised = { "eita!", "ué?!" },
     }
 
-    -- ---------- amizade e acessorios ----------
     local function level(): number
         return math.min(4, math.floor(points / 20))
     end
@@ -18928,7 +18734,6 @@ function Library._InstallExtras(api)
 
     local hat = glyph(body, "", 28, 1, 24, WHITE, 810)
 
-    -- gorro desenhado: cone curvado, barra branca e pompom
     local gorro = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 810 }, body)
     local function piece(x, y, w, h, color, z)
         local frame = make("Frame", {
@@ -18938,18 +18743,17 @@ function Library._InstallExtras(api)
         make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
     end
     local RED, DARK = Color3.fromRGB(220, 38, 52), Color3.fromRGB(165, 22, 40)
-    for i = 0, 16 do -- cone que vai afinando e tombando para o lado
+    for i = 0, 16 do
         local t = i / 16
         piece(27 + t * t * 17, 3 - t * 22, 36 - t * 26, 8, RED, 811)
     end
-    for i = 1, 8 do -- ponta caida
+    for i = 1, 8 do
         local t = i / 8
         piece(44 + t * 8, -19 + t * t * 14, 10 - t * 3, 10 - t * 3, if i > 5 then DARK else RED, 812)
     end
-    piece(28, 6, 44, 10, WHITE, 813) -- barra
-    piece(53, -3, 13, 13, WHITE, 814) -- pompom
+    piece(28, 6, 44, 10, WHITE, 813)
+    piece(53, -3, 13, 13, WHITE, 814)
 
-    -- ---------- menu: comida e bola ----------
     local function roundButton(text: string)
         local button = make("TextButton", {
             AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 36), Visible = false,
@@ -18995,7 +18799,7 @@ function Library._InstallExtras(api)
 
     Library:GiveSignal(ballButton.Activated:Connect(function()
         menuTime = 0
-        if ballPosition and kicks == 0 then -- apertar de novo guarda a bola
+        if ballPosition and kicks == 0 then
             ballPosition = nil
             return
         end
@@ -19010,7 +18814,7 @@ function Library._InstallExtras(api)
         kicks += 1
         ballVelocity = Vector2.new(rng:NextNumber(-150, 150), -460)
         burst(ballPosition, "✦", WHITE, 3, 35)
-        burst(ballPosition - Vector2.new(0, 30), tostring(kicks), GOLD, 1, 20) -- contador
+        burst(ballPosition - Vector2.new(0, 30), tostring(kicks), GOLD, 1, 20)
     end))
 
     Library:GiveSignal(star.Activated:Connect(function()
@@ -19028,8 +18832,8 @@ function Library._InstallExtras(api)
     Library:GiveSignal(api.button.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.Touch
             and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-        task.delay(0.45, function() -- segurar o clique ou o dedo abre o menu
-            local press = api.press() -- lido depois: a ordem dos eventos nao importa
+        task.delay(0.45, function()
+            local press = api.press()
             if press and press.input == input and not press.grabbed then
                 press.consumed = true
                 openMenu()
@@ -19037,7 +18841,6 @@ function Library._InstallExtras(api)
         end)
     end))
 
-    -- ---------- reacoes ao jogo ----------
     local player = Library.LocalPlayer
     local function watchCharacter(character)
         task.spawn(function()
@@ -19058,7 +18861,6 @@ function Library._InstallExtras(api)
         say("voltou! 🎉")
     end))
 
-    -- ---------- amigos no servidor ----------
     local friends = {}
     local function checkFriend(other, joined: boolean)
         if other == player then return end
@@ -19084,7 +18886,6 @@ function Library._InstallExtras(api)
         checkFriend(other, false)
     end
 
-    -- ---------- atualizacao ----------
     local lastMood, sayCooldown, slow, nextFirework, flungAt = "idle", 0, 1, 3, 0
     local greetedYear = false
 
@@ -19094,7 +18895,6 @@ function Library._InstallExtras(api)
         local screen, at = screenGui.AbsoluteSize, api.center()
         if screen.X <= 0 then return end
 
-        -- falas conforme o humor
         sayCooldown -= dt
         local mood = api.mood()
         if mood ~= lastMood then
@@ -19110,7 +18910,7 @@ function Library._InstallExtras(api)
         bubble.Position = UDim2.fromOffset(math.clamp(at.X, 90, math.max(90, screen.X - 90)), math.max(38, at.Y - 56))
 
         menuTime -= dt
-        if Library.MascoteEscondido then -- guarda tudo
+        if Library.MascoteEscondido then
             menuTime, ballPosition, starPosition = 0, nil, nil
             cookie.Visible, star.Visible, bubble.Visible = false, false, false
             api.stopGoing()
@@ -19118,7 +18918,6 @@ function Library._InstallExtras(api)
         local open = menuTime > 0
         foodButton.Visible, ballButton.Visible, gearButton.Visible = open, open, open
         if open then bubble.Visible = false end
-        -- os tres botoes em arco: em cima do bicho (ou embaixo, se ele estiver no topo)
         local side = if at.Y > 100 then -1 else 1
         foodButton.Position = UDim2.fromOffset(math.clamp(at.X - 46, 20, screen.X - 20), at.Y + side * 36)
         gearButton.Position = UDim2.fromOffset(math.clamp(at.X, 20, screen.X - 20), at.Y + side * 62)
@@ -19126,14 +18925,13 @@ function Library._InstallExtras(api)
 
         hunger += dt
         if hunger > 240 then
-            hunger = 150 -- reclama de novo daqui a 90s
+            hunger = 150
             say("tô com fome... 🍪", 3)
         end
 
-        -- embaixadinhas
         ball.Visible = ballPosition ~= nil
         if ballPosition then
-            if kicks > 0 then -- so cai depois do primeiro toque
+            if kicks > 0 then
                 ballVelocity += Vector2.new(0, 520 * dt)
             end
             ballPosition += ballVelocity * dt
@@ -19157,7 +18955,6 @@ function Library._InstallExtras(api)
             end
         end
 
-        -- estrela cadente
         nextStar -= dt
         if nextStar <= 0 and not starPosition and not ballPosition and not Library.MascoteEscondido then
             nextStar = rng:NextNumber(60, 120)
@@ -19186,7 +18983,6 @@ function Library._InstallExtras(api)
             end
         end
 
-        -- arremessado no jogo
         slow += dt
         flungAt -= dt
         if slow > 0.2 then
@@ -19199,7 +18995,6 @@ function Library._InstallExtras(api)
             end
         end
 
-        -- horario e acessorios
         local now = os.date("*t")
         local night = now.hour >= 19 or now.hour < 6
         local wearing = level() < 3 and (night or Library.Gorro == true)
@@ -19211,7 +19006,6 @@ function Library._InstallExtras(api)
             hat.Visible = hatText ~= ""
         end
 
-        -- Ano-Novo
         local party = Library.Fogos or (now.month == 12 and now.day == 31) or (now.month == 1 and now.day == 1)
         if party then
             nextFirework -= dt
@@ -19237,8 +19031,6 @@ function Library._InstallExtras(api)
     end)
 end
 
--- ============================================================
--- VISUAL: vidro liquido ajustavel e abas que da pra reordenar
 function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
     local function make(class, props, parent)
         local object = Instance.new(class)
@@ -19258,7 +19050,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
         return input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
     end
 
-    -- ---------- vidro liquido ----------
     local glass = 0.35
     pcall(function() glass = math.clamp(tonumber(readfile("BasaltVidro.txt")) or glass, 0, 1) end)
     local originals = setmetatable({}, { __mode = "k" })
@@ -19280,7 +19071,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
         object.BackgroundTransparency = base + (1 - base) * glass * 0.85
     end
 
-    -- reflexo que passa devagar pela janela
     local sheen = make("Frame", {
         Name = "GlassSheen", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0,
         BackgroundColor3 = Color3.new(1, 1, 1), Active = false, ZIndex = 50,
@@ -19290,7 +19080,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
     TweenService:Create(gradient, TweenInfo.new(5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
         { Offset = Vector2.new(0.6, 0) }):Play()
 
-    -- controle vertical: quanto mais pra cima, mais transparente
     local track = make("TextButton", {
         Name = "GlassSlider", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5),
         Position = UDim2.new(1, 10, 0.5, 0), Size = UDim2.fromOffset(14, 160),
@@ -19338,7 +19127,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
         end
     end))
 
-    -- ---------- reordenar abas ----------
     local sidebar = Library.BasaltSidebar
     local saved = {}
     pcall(function()
@@ -19376,7 +19164,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
         return UDim2.fromOffset(x - ScreenGui.AbsolutePosition.X, y - ScreenGui.AbsolutePosition.Y)
     end
 
-    -- a aba "sai" da barra: vira uma copia que flutua; o lugar dela fica como um buraco
     local function lift(current)
         local button = current.button
         local size = button.AbsoluteSize
@@ -19402,7 +19189,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
             end
         end
 
-        -- pulinho para cima
         animate(current.scale, 0.3, Enum.EasingStyle.Back, { Scale = current.ratio * 1.15 })
         animate(copy, 0.25, Enum.EasingStyle.Back, {
             Position = toScreen(button.AbsolutePosition.X + size.X / 2 + 14, button.AbsolutePosition.Y + size.Y / 2 - 18),
@@ -19410,7 +19196,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
         })
     end
 
-    -- a aba "entra" no lugar novo
     local function land(current)
         local button, copy = current.button, current.copy
         local size = button.AbsoluteSize
@@ -19424,7 +19209,6 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
             landing = false
             for _, child in current.hidden do child.Visible = true end
             copy:Destroy()
-            -- quique e brilho ao encaixar
             local bounce = make("UIScale", { Scale = 0.85 }, button)
             local stroke = make("UIStroke", { Thickness = 4, Color = Library.Scheme.AccentColor }, button)
             animate(stroke, 0.45, Enum.EasingStyle.Quad, { Transparency = 1, Thickness = 0 })
@@ -19468,7 +19252,7 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
             child.LayoutOrder = index
             local before = table.find(old, child)
             local label = child ~= hold.button and before ~= index and child:FindFirstChildWhichIsA("TextLabel", true)
-            if label then -- as outras abas deslizam abrindo espaco
+            if label then
                 local holder = label.Parent
                 holder.Position = UDim2.fromOffset(0, (before - index) * (child.AbsoluteSize.Y / hold.ratio + 2))
                 animate(holder, 0.22, Enum.EasingStyle.Quad, { Position = UDim2.fromOffset(0, 0) })
@@ -19502,7 +19286,7 @@ function Library._InstallVisual(MainFrame: GuiObject, ScreenGui: ScreenGui)
                     { Position = toScreen(input.Position.X + 14, input.Position.Y - 14) })
                 moveTab(input.Position.Y)
             elseif (input.Position - hold.start).Magnitude > 10 then
-                hold = nil -- era so uma rolagem
+                hold = nil
             end
         end
     end))
@@ -19535,7 +19319,6 @@ local function InstallBasaltExtras(Window)
         end
     end
 
-    -- Toast empilhado: UIListLayout controla o posicionamento vertical.
     local ToastHolder = Instance.new("Frame")
     ToastHolder.Name = "BasaltToastHolder"
     ToastHolder.AnchorPoint = Vector2.new(1, 0)
@@ -19657,11 +19440,6 @@ Library.CreateWindow = function(self, WindowInfo)
     return Window
 end
 
--- ============================================================
--- GUARDA-ROUPA DO MASCOTE
--- Cole este bloco no seu arquivo, logo ACIMA da ultima linha "return Library"
--- ============================================================
--- ESTILO: borda arco animada, fundo vivo e entrada com "pop"
 function Library._Style(object, transparency, live)
     local rgb = Color3.fromRGB
     local function make(class, props, parent)
@@ -19687,14 +19465,14 @@ function Library._Style(object, transparency, live)
     local border = make("UIGradient", { Color = colors(rgb(70, 220, 255), rgb(150, 100, 255), rgb(255, 110, 200)) }, stroke)
     Library.FX.add(border, function(t) border.Rotation = (t * 90) % 360 end, true)
 
-    if live then -- so em janelas (em texto, o degrade escureceria as letras)
+    if live then
         local back = make("UIGradient", { Color = colors(rgb(15, 35, 70), rgb(45, 22, 80), rgb(10, 55, 75)) }, object)
         Library.FX.add(back, function(t)
             back.Rotation = (t * 25) % 360
             back.Offset = Vector2.new(math.sin(t * 0.7) * 0.3, 0)
         end, true)
         object.ClipsDescendants = true
-        for i = 1, 12 do -- bolhinhas de luz subindo
+        for i = 1, 12 do
             local size = 3 + i % 4
             local dot = make("Frame", { Size = UDim2.fromOffset(size, size), BorderSizePixel = 0,
                 BackgroundColor3 = rgb(130, 220, 255), BackgroundTransparency = 0.55, ZIndex = object.ZIndex }, object)
@@ -19716,21 +19494,17 @@ function Library._Style(object, transparency, live)
     end))
 end
 
--- texto aparecendo letra por letra
 function Library._Type(label)
     label.MaxVisibleGraphemes = 0
     TweenService:Create(label, TweenInfo.new(math.min(1.6, #label.Text * 0.025), Enum.EasingStyle.Linear),
         { MaxVisibleGraphemes = #label.Text }):Play()
 end
 
--- comandos proprios: Library:AddHoloCommand("frase", "resposta", function() end)
 Library.HoloCommands = {}
 function Library:AddHoloCommand(trigger, reply, callback)
     table.insert(Library.HoloCommands, { trigger = string.lower(trigger), reply = reply, callback = callback })
 end
 
--- ============================================================
--- HOLOGRAMA: uma pessoa que te segue voando, conversa e obedece (tecla F)
 function Library._InstallHologram(ScreenGui, getColor)
     local rng = Random.new()
     local player = Library.LocalPlayer
@@ -19754,7 +19528,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         return object
     end
 
-    -- ---------- balao, aviso e janela de conversa ----------
     local bubble = corner(make("TextLabel", {
         AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 54), Visible = false,
         BorderSizePixel = 0, TextColor3 = rgb(205, 245, 255), TextSize = 14, TextWrapped = true,
@@ -19793,7 +19566,7 @@ function Library._InstallHologram(ScreenGui, getColor)
         Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 876,
     }, chat)
     local close = chatButton("X", 298, 6, 30)
-    close.Modal = true -- libera o mouse enquanto a conversa esta aberta
+    close.Modal = true
 
     local box = corner(make("TextBox", {
         Position = UDim2.fromOffset(12, 148), Size = UDim2.fromOffset(270, 36), Text = "",
@@ -19824,7 +19597,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         end
     end
 
-    -- ---------- comandos ----------
     local function body()
         local character = player.Character
         if not character then return nil, nil end
@@ -19841,7 +19613,6 @@ function Library._InstallHologram(ScreenGui, getColor)
     local COLOR_NAMES = { vermelh = rgb(255, 60, 80), verde = rgb(60, 255, 130), azul = rgb(60, 150, 255),
         rosa = rgb(255, 90, 190), roxo = rgb(170, 90, 255), amarel = rgb(255, 220, 60), branc = WHITE }
 
-    -- { {palavras}, resposta, acao(humanoid, root) }  o espaco antes evita pegar no meio da palavra
     local COMMANDS = {
         { { " nao me mat" }, "Ufa! Não vou fazer isso." },
         { { " me mat", " me reset", " resetar ", " reseta " }, "Pode deixar... resetando seu personagem!", function(humanoid)
@@ -19889,8 +19660,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         { { " ajuda", " comandos" }, "me mata, pula, senta, levanta, anda, para, me gira, gira, dança, fica, segue, vai ali, some, fica verde, piada, horas, menu" },
     }
 
-    -- ---------- IA (Groq, plano gratuito) ----------
-    -- a chave NAO fica no codigo: digite no chat  chave gsk_...
     local HttpService = game:GetService("HttpService")
     local KEY_FILE, MODEL = "BasaltIA.txt", "openai/gpt-oss-20b"
     local apiKey, thinking, history = "", false, {}
@@ -19988,7 +19757,6 @@ function Library._InstallHologram(ScreenGui, getColor)
                         local humanoid, root = body()
                         if humanoid and root then action(humanoid, root) end
                     end
-                    -- tira o trecho ja entendido para nao repetir em outro comando
                     text = string.sub(text, 1, at - 1) .. " " .. string.sub(text, at + #word)
                     break
                 end
@@ -20031,7 +19799,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         if model and (prompt.Visible or chat.Visible) then talk() end
     end))
 
-    -- ---------- corpo do Lunaris Bot ----------
     local SHELL, DARK = rgb(236, 240, 255), rgb(16, 18, 40)
     local tag = corner(make("TextLabel", {
         AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(124, 24), Visible = false,
@@ -20050,7 +19817,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         parts[name] = object
         return object
     end
-    -- forma oval (bola que pode ser achatada)
     local function oval(name, x, y, z, color, transparency, neon)
         local object = part(name, V(x, y, z), color, transparency, neon)
         make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, object)
@@ -20093,7 +19859,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         say("Oi! Eu sou o Lunaris Bot. Chega perto e aperta F.", 5)
     end
 
-    -- ---------- voo e animacao ----------
     Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
         if not model or Library.Unloaded then return end
         if not model.Parent then
@@ -20127,7 +19892,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         parts.head.CFrame = head
         parts.visor.CFrame = head * CFrame.new(0, -0.02, -0.66)
 
-        -- carinha: pisca, sorri quando acena ou danca
         local blink = if clock % 3.4 < 0.13 then 0.12 else 1
         local happy = waving or dancing
         for index, side in { "L", "R" } do
@@ -20160,7 +19924,6 @@ function Library._InstallHologram(ScreenGui, getColor)
             parts["hand" .. side].CFrame = base * CFrame.new(x, y, z)
         end
 
-        -- anel de estrelinhas em volta
         for i = 1, 10 do
             local angle = clock * 0.9 + i * math.pi / 5
             parts["star" .. i].CFrame = base
@@ -20181,7 +19944,6 @@ function Library._InstallHologram(ScreenGui, getColor)
         highlight.Enabled, light.Color = not hidden, color
         highlight.FillColor, highlight.OutlineColor = color, color:Lerp(WHITE, 0.35)
 
-        -- raio do "me mata"
         if zap and clock < zap + 0.4 and clock > zap - 0.4 then
             local hand = parts.handR.Position
             parts.beam.Transparency = 0.1
@@ -20214,8 +19976,6 @@ function Library._InstallHologram(ScreenGui, getColor)
     end
 end
 
--- ============================================================
--- TEMA LUNARIS: estrelas, estrela cadente, linha neon e abas com brilho
 function Library._Beautify(MainFrame)
     local rgb = Color3.fromRGB
     local function make(class, props, parent)
@@ -20276,8 +20036,6 @@ function Library._Beautify(MainFrame)
     end
 end
 
--- ============================================================
--- FOGOS DE ANO-NOVO: ceu 3D, contagem regressiva e show a meia-noite
 function Library._InstallFireworks(ScreenGui)
     local rng = Random.new()
     local rgb = Color3.fromRGB
@@ -20293,7 +20051,7 @@ function Library._InstallFireworks(ScreenGui)
     local function pick() return COLORS[rng:NextInteger(1, #COLORS)] end
 
     local showEnds, nextRocket, clock = 0, 0, 0
-    local live = {} -- tudo que esta no ceu
+    local live = {}
 
     local function spot(position)
         local part = make("Part", { Size = Vector3.new(0.8, 0.8, 0.8), Position = position, Anchored = true,
@@ -20337,7 +20095,7 @@ function Library._InstallFireworks(ScreenGui)
     local function rocket()
         local camera = workspace.CurrentCamera
         local look = camera.CFrame.LookVector
-        local forward = math.atan2(look.X, look.Z) + rng:NextNumber(-0.9, 0.9) -- na frente da camera
+        local forward = math.atan2(look.X, look.Z) + rng:NextNumber(-0.9, 0.9)
         local distance = rng:NextNumber(110, 200)
         local start = camera.CFrame.Position + Vector3.new(math.sin(forward) * distance, -10, math.cos(forward) * distance)
         local finish = start + Vector3.new(rng:NextNumber(-20, 20), rng:NextNumber(70, 120), rng:NextNumber(-20, 20))
@@ -20356,7 +20114,6 @@ function Library._InstallFireworks(ScreenGui)
         end)
     end
 
-    -- ---------- textos na tela ----------
     local counter = make("TextButton", {
         AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(240, 36),
         BorderSizePixel = 0, TextColor3 = Color3.new(1, 1, 1), TextSize = 16, Font = Enum.Font.GothamBold,
@@ -20381,7 +20138,6 @@ function Library._InstallFireworks(ScreenGui)
             { Scale = 1 }):Play()
     end
 
-    -- ---------- funcoes publicas ----------
     function Library:Fireworks(seconds)
         if Library.LowMode then return end
         showEnds = math.max(showEnds, clock + (seconds or 30))
@@ -20389,11 +20145,9 @@ function Library._InstallFireworks(ScreenGui)
     function Library:StopFireworks()
         showEnds, banner.Visible = 0, false
     end
-    -- a ordem importa: "parar fogos" precisa vir antes de "fogos"
     Library:AddHoloCommand("parar fogos", "Parei o show.", function() Library:StopFireworks() end)
     Library:AddHoloCommand("fogos", "Soltando os fogos! 🎆", function() Library:Fireworks(30) end)
 
-    -- ---------- meia-noite (hora do seu aparelho) ----------
     local now = os.date("*t")
     local year = if now.month == 12 then now.year + 1 else now.year
     local midnight = DateTime.fromLocalTime(year, 1, 1, 0, 0, 0).UnixTimestamp
@@ -20417,7 +20171,7 @@ function Library._InstallFireworks(ScreenGui)
         if counter.Visible and (left <= 10 or left ~= Library.LastSecond) then
             Library.LastSecond = left
             counter.Text = string.format("🎆 %d em %02d:%02d:%02d", year, left // 3600, left // 60 % 60, left % 60)
-            if left <= 10 then -- contagem gigante
+            if left <= 10 then
                 counter.Visible = false
                 local text = tostring(left)
                 if banner.Text ~= text then announce(text, 1.2) end
@@ -20450,7 +20204,6 @@ function Library._InstallWardrobe()
     local PINK = Color3.fromRGB(255, 95, 150)
     local rgb = Color3.fromRGB
 
-    -- ---------- estilo salvo ----------
     local DEFAULT = { cor = "Azul", roupa = "Nenhuma", oculos = "Nenhum", chapeu = "Auto",
         extra = "Nenhum", tamanho = "Normal", lua = "Sim", mascote = "Sim" }
     local style = table.clone(DEFAULT)
@@ -20464,7 +20217,6 @@ function Library._InstallWardrobe()
         pcall(function() writefile("BasaltRoupa.json", HttpService:JSONEncode(style)) end)
     end
 
-    -- ---------- ferramentas de desenho ----------
     local function make(class, props, parent)
         local object = Instance.new(class)
         for key, value in props do
@@ -20496,7 +20248,6 @@ function Library._InstallWardrobe()
             TextSize = size, TextColor3 = color, Font = Enum.Font.GothamBold, ZIndex = z,
         }, parent)
     end
-    -- faixa que acompanha a curva do corpo (usada nas roupas)
     local function band(parent, top, bottom, color, z)
         for y = top, bottom - 1 do
             local half = math.floor(math.sqrt(math.max(0, 784 - (y + 0.5 - 28) ^ 2)) + 0.5)
@@ -20507,7 +20258,6 @@ function Library._InstallWardrobe()
         end
     end
 
-    -- ---------- roupas (abaixo do rosto, y >= 45) ----------
     local CLOTHES = {
         { "Nenhuma" },
         { "Camiseta", function(p)
@@ -20552,7 +20302,6 @@ function Library._InstallWardrobe()
         end },
     }
 
-    -- ---------- oculos (olhos em x=19 e x=37, y=24) ----------
     local function frames(p, radius, color)
         for _, x in { 19, 37 } do
             local lens = box(p, x, 24, 15, 15, color, 808, radius)
@@ -20584,7 +20333,6 @@ function Library._InstallWardrobe()
         end },
     }
 
-    -- ---------- chapeus ("Auto" mantem o seu sistema de nivel/noite) ----------
     local autoHat = layer(Body, 810)
     local gorro
     for _, child in Body:GetChildren() do
@@ -20636,7 +20384,6 @@ function Library._InstallWardrobe()
         end },
     }
 
-    -- ---------- acessorios ----------
     local EXTRAS = {
         { "Nenhum" },
         { "Bigode", function(p)
@@ -20661,7 +20408,6 @@ function Library._InstallWardrobe()
         end },
     }
 
-    -- ---------- cores (tons medios para o rosto branco aparecer) ----------
     local COLORS = {
         { "Azul", rgb(32, 55, 128) }, { "Roxo", rgb(105, 55, 180) }, { "Rosa", rgb(215, 70, 145) },
         { "Vermelho", rgb(185, 40, 50) }, { "Laranja", rgb(220, 110, 30) }, { "Verde", rgb(30, 135, 80) },
@@ -20670,7 +20416,6 @@ function Library._InstallWardrobe()
     local SIZES = { { "Mini", 0.75 }, { "Normal", 1 }, { "Grande", 1.3 }, { "Gigante", 1.65 } }
     local YESNO = { { "Sim" }, { "Nao" } }
 
-    -- ---------- aplicar ----------
     local moon
     for _, child in Button:GetChildren() do
         if child:IsA("Frame") and child.Size.X.Offset == 9 then moon = child end
@@ -20695,7 +20440,6 @@ function Library._InstallWardrobe()
             { HATS, style.chapeu }, { EXTRAS, style.extra } } do
             local item = find(slot[1], slot[2])
             if item[2] then
-                -- o ZIndex do grupo define quem fica por cima
                 local z = if slot[1] == CLOTHES then 802 elseif slot[1] == GLASSES then 808
                     elseif slot[1] == EXTRAS then 809 else 815
                 local holder = layer(Body, z)
@@ -20708,7 +20452,6 @@ function Library._InstallWardrobe()
         if moon then moon.Visible = style.lua == "Sim" end
     end
 
-    -- ---------- janela de configuracoes ----------
     local panel = make("Frame", {
         Name = "MascotSettings", Size = UDim2.fromOffset(250, 340), Visible = false, Active = true,
         BackgroundColor3 = rgb(22, 24, 36), BorderSizePixel = 0, ZIndex = 880,
@@ -20803,7 +20546,6 @@ function Library._InstallWardrobe()
     local reset = button(scroll, "↺ Voltar ao original")
     reset.Size, reset.LayoutOrder = UDim2.new(1, -6, 0, 30), order
 
-    -- ---------- tirar / trazer o mascote ----------
     order += 1
     local remove = button(scroll, "🚫 Tirar mascote")
     remove.Size, remove.LayoutOrder = UDim2.new(1, -6, 0, 30), order
@@ -20836,7 +20578,6 @@ function Library._InstallWardrobe()
     end
     setMascot(style.mascote ~= "Nao")
 
-    -- toque: abre/fecha o hub. Segurar 0,6s: o mascote volta
     local holding, startedAt, used = nil, nil, false
     Library:GiveSignal(restore.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.Touch
@@ -20897,7 +20638,6 @@ function Library._InstallWardrobe()
     end))
     Library:GiveSignal(close.Activated:Connect(function() panel.Visible = false end))
 
-    -- ---------- engrenagem no menu de segurar ----------
     local gear = Library._MascotGear
 
     local function center()
@@ -20915,7 +20655,6 @@ function Library._InstallWardrobe()
         refresh()
     end))
 
-    -- ---------- atualizacao ----------
     local gradient = Body:FindFirstChildOfClass("UIGradient")
     local stroke = Body:FindFirstChildOfClass("UIStroke")
     local angry
@@ -20931,7 +20670,6 @@ function Library._InstallWardrobe()
             cape.Position, cape.Size, cape.Rotation = Body.Position, Body.Size, Body.Rotation
         end
 
-        -- cor escolhida (quando esta brava continua ficando vermelha)
         local color = find(COLORS, style.cor)[2]
         if style.cor == "Arco-iris" then color = Color3.fromHSV((os.clock() * 0.12) % 1, 0.75, 0.75) end
         if angry and angry.Visible then color = rgb(190, 40, 45) end
@@ -20956,18 +20694,16 @@ Library.CreateWindow = function(self, WindowInfo)
     return Window
 end
 
--- ============================================================
--- LUNARIS BOT COMPARTILHADO: quem usa a library ve o bot dos outros
 function Library._InstallHoloSync()
     if Library.HoloSyncAtivo then return end
     Library.HoloSyncAtivo = true
 
-    local BASE, PASSO = 0.0137, 0.0005 -- a velocidade leva o sinal + a cor
+    local BASE, PASSO = 0.0137, 0.0005
     local ANIMS = {
         [Enum.HumanoidRigType.R15] = "rbxassetid://507770453",
         [Enum.HumanoidRigType.R6] = "rbxassetid://128853357",
     }
-    local bots = {} -- [player] = dados do bot
+    local bots = {}
     local track, trackAnimator = nil, nil
     local timer, clock = 0, 0
     local V = Vector3.new
@@ -20978,7 +20714,6 @@ function Library._InstallHoloSync()
         return hum and hum:FindFirstChildOfClass("Animator"), hum
     end
 
-    -- ---------- avisar os outros ----------
     local function codigoDaCor(color)
         local h, s = color:ToHSV()
         if s < 0.15 then return 0 end
@@ -21027,7 +20762,6 @@ function Library._InstallHoloSync()
         return nil
     end
 
-    -- ---------- desenhar o bot dos outros ----------
     local function remover(player)
         if bots[player] then
             bots[player].model:Destroy()
@@ -21041,7 +20775,6 @@ function Library._InstallHoloSync()
         local bot = { model = model, parts = {}, tint = {}, yaw = 0 }
         local SHELL, DARK = Color3.fromRGB(236, 240, 255), Color3.fromRGB(16, 18, 40)
 
-        -- color = nil significa que a peca usa a cor do bot
         local function oval(name, size, color)
             local p = Instance.new("Part")
             p.Name, p.Size, p.Anchored = name, size, true
@@ -21180,8 +20913,6 @@ do
     end
 end
 
--- ============================================================
--- CARTAO DE PERFIL: canto inferior esquerdo, dentro da janela
 function Library._ProfileCard(MainFrame)
     local sidebar = Library.BasaltSidebar
     if not MainFrame or not sidebar or MainFrame:FindFirstChild("ProfileCard") then return end
@@ -21202,7 +20933,6 @@ function Library._ProfileCard(MainFrame)
         return object
     end
 
-    -- a lista de abas encolhe para o cartao caber embaixo
     sidebar.Size = UDim2.new(0, width, 1, sidebar.Size.Y.Offset - HEIGHT)
 
     local holder = make("Frame", { Name = "ProfileCard", AnchorPoint = Vector2.new(0, 1),
@@ -21229,7 +20959,6 @@ function Library._ProfileCard(MainFrame)
     local info = label(23, 11, Enum.Font.Gotham, "...")
     info.TextTransparency = 0.35
 
-    -- FPS e ping: o texto muda so uma vez por segundo, para nao pesar
     local frames, last = 0, os.clock()
     Library:GiveSignal(game:GetService("RunService").RenderStepped:Connect(function()
         frames = frames + 1
@@ -21254,8 +20983,6 @@ do
     end
 end
 
--- ============================================================
--- PAINEL DE PERFIL, COSMETICOS E MENU DO BOTAO DIREITO
 function Library._InstallProfilePanel(Window)
     local gui = Library.ScreenGui
     if Library.PanelStarted or not gui or not Window or not Window.MainFrame then return end
@@ -21300,21 +21027,18 @@ function Library._InstallProfilePanel(Window)
         return frame, header
     end
 
-    -- ---------- cosmeticos (so voce ve) ----------
-    -- pecas oficiais: o proprio Roblox monta um boneco com os IDs do catalogo
     local LIST = { { "headless", "Headless" }, { "korblox", "Perna Korblox" }, { "coroa", "Coroa 8 bits" },
         { "chifres", "Chifres de fogo" }, { "gelo", "Chifres de gelo" }, { "veneno", "Chifres de veneno" },
         { "semcabeca", "Tirar acessorios da cabeca" },
         { "stcp", "Sparkle Time Pumpkin" }, { "ghostly", "Ghostly Pumpkin" }, { "spooky", "Spooky Pumpkin" },
         { "dusekkar", "The Dusekkar" }, { "doomsekkar", "Doomsekkar" }, { "shedletsekkar", "Shedletsekkar" } }
-    -- aboboras ocupam a cabeca inteira: so uma por vez
     local PUMPKIN = { stcp = true, ghostly = true, spooky = true, dusekkar = true, doomsekkar = true,
         shedletsekkar = true }
-    local OTHERS = { korblox = true } -- o resto vai na aba Head
+    local OTHERS = { korblox = true }
     local ASSETS = { coroa = 10159600649, chifres = 215718515, gelo = 74891470, veneno = 1744060292,
         stcp = 311450131, ghostly = 84271337813105, spooky = 14847637885, dusekkar = 1474657,
         doomsekkar = 132809431, shedletsekkar = 93762663362787 }
-    local KORBLOX_LEG = 139607718 -- Korblox Deathspeaker, perna direita
+    local KORBLOX_LEG = 139607718
     local SCALES = { "HeightScale", "WidthScale", "DepthScale", "HeadScale", "ProportionScale", "BodyTypeScale" }
     local weak = { __mode = "k" }
     local worn, cache, tokens = {}, {}, setmetatable({}, weak)
@@ -21326,7 +21050,7 @@ function Library._InstallProfilePanel(Window)
 
     local SAVED = { LunarisOld = "Transparency", LunarisOn = "Enabled" }
     local function restore(model)
-        tokens[model] = (tokens[model] or 0) + 1 -- cancela montagem em andamento
+        tokens[model] = (tokens[model] or 0) + 1
         local folder = model:FindFirstChild("LunarisCosmetics")
         if folder then folder:Destroy() end
         for _, object in ipairs(model:GetDescendants()) do
@@ -21339,7 +21063,6 @@ function Library._InstallProfilePanel(Window)
                 end
             end
         end
-        -- {objeto, pai original}; sem pai = foi criado por nos e sai
         for _, entry in ipairs(moved[model] or {}) do entry[1].Parent = entry[2] end
         moved[model] = nil
     end
@@ -21359,7 +21082,6 @@ function Library._InstallProfilePanel(Window)
         end
     end
 
-    -- esconde cabelo, chapeu, oculos etc. que o avatar ja usa
     local function hideHeadItems(model, head, preview)
         for _, accessory in ipairs(model:GetChildren()) do
             local handle = accessory:IsA("Accessory") and accessory:FindFirstChild("Handle")
@@ -21371,7 +21093,6 @@ function Library._InstallProfilePanel(Window)
         end
     end
 
-    -- boneco oficial com as mesmas proporcoes do seu avatar
     local function official(humanoid, worn)
         local applied = humanoid:GetAppliedDescription()
         local description = Instance.new("HumanoidDescription")
@@ -21449,7 +21170,6 @@ function Library._InstallProfilePanel(Window)
         end
     end
 
-    -- R6: troca a malha direto na perna (CharacterMesh colocado pelo cliente nem sempre aparece)
     local function legR6(model, leg)
         moved[model] = moved[model] or {}
         local list = moved[model]
@@ -21469,7 +21189,7 @@ function Library._InstallProfilePanel(Window)
     end
 
     local function dress(model, preview, set)
-        local worn = set or worn -- set = itens de outro jogador
+        local worn = set or worn
         restore(model)
         local head = model:FindFirstChild("Head")
         local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -21504,7 +21224,6 @@ function Library._InstallProfilePanel(Window)
                     if worn.korblox and not rightLeg then error(dummy) end
                     return
                 end
-                -- o jogador pode ter clicado de novo enquanto carregava
                 if tokens[model] ~= token or folder.Parent ~= model then return end
                 if worn.korblox and not rightLeg then addLeg(model, folder, dummy, preview) end
                 for _, child in ipairs(dummy:GetChildren()) do
@@ -21517,7 +21236,6 @@ function Library._InstallProfilePanel(Window)
 
     local panel, header = window(430, 330, "Meu perfil", 950)
 
-    -- ---------- animacao de abrir e fechar ----------
     local TweenService = game:GetService("TweenService")
     local wanted = {}
     local function show(frame, open)
@@ -21533,7 +21251,6 @@ function Library._InstallProfilePanel(Window)
                 stroke.Thickness = 8
                 TweenService:Create(stroke, TweenInfo.new(0.7, Enum.EasingStyle.Quint), { Thickness = 1.5 }):Play()
             end
-            -- os botoes aparecem um depois do outro
             local order = 0
             for _, child in ipairs(frame:GetChildren()) do
                 if child:IsA("GuiButton") and child.Position.Y.Offset > 28 then
@@ -21554,7 +21271,6 @@ function Library._InstallProfilePanel(Window)
         end
     end
 
-    -- ---------- avatar 3D ----------
     local view = corner(make("ViewportFrame", { Position = UDim2.fromOffset(10, 34), Size = UDim2.fromOffset(200, 286),
         BorderSizePixel = 0, ZIndex = 951, Ambient = rgb(200, 200, 210), LightColor = rgb(255, 255, 255),
         Active = true }, panel, { BackgroundColor3 = "MainColor" }))
@@ -21593,7 +21309,6 @@ function Library._InstallProfilePanel(Window)
     end
     Library.RefreshCosmetics = refresh
 
-    -- ---------- informacoes ----------
     local executor = "desconhecido"
     pcall(function() executor = (identifyexecutor or getexecutorname)() end)
     local function info(y, text)
@@ -21604,7 +21319,6 @@ function Library._InstallProfilePanel(Window)
     info(34, "Nome: " .. player.DisplayName)
     info(50, "Usuario: @" .. player.Name)
     info(66, "Executor: " .. tostring(executor))
-    -- ---------- abas Head e Others ----------
     local pages, tabs, rows = {}, {}, {}
     local function openPage(name)
         for key, page in pairs(pages) do
@@ -21643,7 +21357,6 @@ function Library._InstallProfilePanel(Window)
     openPage("Head")
     button(panel, "X", 402, 4, 22, 22, 952, function() show(panel, false) end)
 
-    -- ---------- configuracoes ----------
     local config, configHeader = window(250, 190, "Configuracoes", 970)
 
     local function setColor(color)
@@ -21679,7 +21392,6 @@ function Library._InstallProfilePanel(Window)
     end)
     button(config, "X", 222, 4, 22, 22, 972, function() show(config, false) end)
 
-    -- ---------- menu do botao direito ----------
     local menu = corner(make("Frame", { Visible = false, Size = UDim2.fromOffset(150, 40), BorderSizePixel = 0,
         ZIndex = 990 }, gui, { BackgroundColor3 = "BackgroundColor" }))
     make("UIStroke", { Thickness = 1 }, menu, { Color = "AccentColor" })
@@ -21703,8 +21415,6 @@ function Library._InstallProfilePanel(Window)
         Library:GiveSignal(sidebar.ChildAdded:Connect(watch))
     end
 
-    -- ---------- abrir pelo cartao ----------
-    -- confere a posicao do clique: funciona mesmo com outra camada por cima do cartao
     local card = Window.MainFrame:FindFirstChild("ProfileCard")
     local function inside(object, point)
         local at, size = object.AbsolutePosition, object.AbsoluteSize
@@ -21737,7 +21447,6 @@ function Library._InstallProfilePanel(Window)
         Library:Notify("Cartao de perfil nao encontrado", 15)
     end
 
-    -- ---------- arrastar janelas e girar o avatar ----------
     local drag, from, origin = nil, nil, nil
     local function pressed(input)
         return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
@@ -21788,8 +21497,6 @@ function Library._InstallProfilePanel(Window)
     Library:GiveSignal(player.CharacterAppearanceLoaded:Connect(function()
         task.defer(refresh)
     end))
-    -- ---------- quem usa o hub ve os itens um do outro ----------
-    -- cada um toca uma animacao invisivel; a velocidade dela diz quais itens estao ligados
     local BASE, STEP = 0.0211, 0.00001
     local SIGNAL = {
         [Enum.HumanoidRigType.R15] = "rbxassetid://507767968",
@@ -21884,7 +21591,6 @@ function Library._InstallProfilePanel(Window)
         for who in pairs(others) do forget(who) end
     end)
 
-    -- alguns jogos voltam a transparencia: reforca a cada quadro
     Library:GiveSignal(RunService.RenderStepped:Connect(function()
         for object in pairs(hidden) do
             if object.Transparency ~= 1 then object.Transparency = 1 end
@@ -21895,7 +21601,7 @@ function Library._InstallProfilePanel(Window)
     end)
 
     refresh()
-    task.delay(6, function() -- depois que o tema salvo terminar de carregar
+    task.delay(6, function()
         pcall(function() setColor(Color3.fromHex(readfile("LunarisCor.txt"))) end)
     end)
 end
@@ -21904,7 +21610,6 @@ do
     local CreateWindowBeforePanel = Library.CreateWindow
     Library.CreateWindow = function(self, WindowInfo)
         local Window = CreateWindowBeforePanel(self, WindowInfo)
-        -- esconde a aba de favoritos (a aba continua existindo para o script nao quebrar)
         local addTab = Window.AddTab
         Window.AddTab = function(window, ...)
             local tab = addTab(window, ...)
@@ -21922,11 +21627,8 @@ do
     end
 end
 
--- ============================================================
--- SOM DE CLIQUE em todos os botoes do hub
 do
     local sound = Instance.new("Sound")
-    -- audio "ui click" embutido no arquivo; sem getcustomasset usa um clique do Roblox
     local DATA = [[
 //PkZAAgkgrgADHsvp9b/elqGEblvc7J6SJekJivTs/YMDx0cwocWIaMkA0BoTGiQDQQAaFjUISHjiIljuXBEdQhH/2IbHFWj+52
 h6HqNXnOzIWwHeONeWUPjJxC4DWaa2wKx4nEewPFZFZ5FZBJwhFVwdC+o1fH3AYEMcH86kNBbiQ4SsQxkPw4JFIdB7i5oW/V6Hsp
@@ -22108,7 +21810,6 @@ VVVVVVVVVVVVVVVVVVVV]]
         if not object:IsA("GuiButton") or hooked[object] then return end
         hooked[object] = true
         Library:GiveSignal(object.Activated:Connect(function()
-            -- fundos de janela tambem sao botoes: esses ficam mudos
             local size = object.AbsoluteSize
             if size.X > 150 and size.Y > 80 then return end
             Library.PlayClick()
